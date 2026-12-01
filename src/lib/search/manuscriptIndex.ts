@@ -1,10 +1,11 @@
-import MiniSearch from 'minisearch';
+import MiniSearch, { type Query } from 'minisearch';
 import type { ExtractedDoc, ExtractedLine } from '../extract/types';
+import { expandQuery, type QueryUnit } from './synonyms';
 
 /**
  * 원고 전문 검색 색인 — 브라우저 메모리 안에서만 만들고 쓴다.
  * 색인 단위는 줄(Word 는 문단). 결과는 쪽·줄번호·절로 바로 위치를 보여 줄 수 있다.
- * 동의어 확장과 검색 UI는 4단계(F6)에서 이 위에 얹는다.
+ * `searchExpanded` 는 동의어 사전으로 검색어를 넓힌다(F6).
  */
 
 interface IndexedLine {
@@ -54,11 +55,48 @@ export class ManuscriptIndex {
       fuzzy: opts.fuzzy ?? 0,
       combineWith: (opts.all ?? true) ? 'AND' : 'OR',
     });
+    return this.toHits(results);
+  }
+
+  /**
+   * 동의어 확장 검색. 단위끼리는 AND(모두 포함), 단위 안의 동의어끼리는 OR.
+   * AND 결과가 없으면 OR(하나라도 포함)로 다시 찾는다.
+   */
+  searchExpanded(query: string, opts: { synonyms?: boolean } = {}): ExpandedSearch {
+    const units = expandQuery(query).map((u) =>
+      (opts.synonyms ?? true) ? u : { ...u, alternatives: [u.text] },
+    );
+    if (units.length === 0) return { hits: [], units, combinedWith: 'AND' };
+    const unitQuery = (u: QueryUnit): Query => ({
+      combineWith: 'OR',
+      queries: u.alternatives.map((a) => ({ combineWith: 'AND', queries: [a] })),
+    });
+    const run = (combineWith: 'AND' | 'OR') =>
+      this.toHits(
+        this.mini.search(
+          { combineWith, queries: units.map(unitQuery) },
+          // 짧은 약어(sd, ci …)는 앞부분 일치를 하면 엉뚱한 단어가 걸리므로 정확 일치만
+          { prefix: (term) => term.length >= 4 },
+        ),
+      );
+    const hits = run('AND');
+    if (hits.length > 0 || units.length === 1) return { hits, units, combinedWith: 'AND' };
+    return { hits: run('OR'), units, combinedWith: 'OR' };
+  }
+
+  private toHits(results: { id: unknown; score: number; terms: string[] }[]): SearchHit[] {
     return results.flatMap((r) => {
       const line = this.lines[r.id as number];
       return line ? [{ line, score: r.score, terms: r.terms }] : [];
     });
   }
+}
+
+export interface ExpandedSearch {
+  hits: SearchHit[];
+  units: QueryUnit[];
+  /** 실제로 쓴 결합 방식 — OR 이면 "모든 단어를 포함한 줄이 없어 일부만 포함한 결과" 안내 */
+  combinedWith: 'AND' | 'OR';
 }
 
 /**

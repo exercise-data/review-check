@@ -88,6 +88,11 @@ export interface Evidence {
   id: string;
   quote: string;
   location: ManuscriptLocation;
+  /**
+   * 원고 추출 결과(ExtractedDoc)의 줄 ID 범위 — 뷰어 하이라이트용 보조 정보.
+   * 원고 파일을 다시 열면 맞지 않을 수 있으므로 근거의 기준은 quote·location 이다.
+   */
+  lineRange?: { first: number; last: number };
 }
 
 export interface Finding {

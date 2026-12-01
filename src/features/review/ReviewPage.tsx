@@ -1,38 +1,447 @@
-import { useCase } from '../../state/caseContext';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import type { Evidence, Finding, ReviewerNo } from '../../types/case';
+import { REVIEWER_NOS } from '../../types/case';
+import { useCase, useSettings } from '../../state/caseContext';
+import { availableVerdicts, VERDICT_META } from '../../lib/verdict';
+import { locate } from '../../lib/locate/locationRef';
+import { evidenceLineIds, makeEvidence } from '../../lib/locate/evidence';
+import type { ExtractedLine } from '../../lib/extract/types';
+import {
+  DEFAULT_FILTER,
+  matchesFilter,
+  relatedByLocation,
+  type LocatedComment,
+  type ReviewFilter,
+} from '../../state/reviewRules';
+import { useManuscript } from './useManuscript';
+import {
+  ManuscriptViewer,
+  type LineMark,
+  type NavTarget,
+  type ViewerSelection,
+} from './ManuscriptViewer';
+import { SearchPanel, type SearchState } from './SearchPanel';
+import { FindingCard } from './FindingCard';
+import { commentLabel, lineLabel } from './labels';
+
+const now = () => new Date().toISOString();
+
+const isTyping = (t: EventTarget | null) =>
+  t instanceof HTMLElement &&
+  (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
 
 /**
- * 화면 4 — 상세 검토 (F5·F6·F7, PLAN 7절). 이 프로젝트의 핵심 화면.
+ * 화면 4 — 상세 검토 (F5·F6·F7). 이 프로젝트의 핵심 화면.
  * 3분할 고정: 상단 필터·진행률 / 좌상 지적사항 카드 / 좌하 키워드 검색 결과 / 우 원고 뷰어.
  * 판정·근거·의견에 필요한 정보는 이 화면 안에서 끝나야 한다 — 다른 화면으로 밀어내지 말 것.
  */
 export function ReviewPage() {
-  const { caseFile } = useCase();
-  const hasComments = caseFile.comments.length > 0;
+  const { caseFile, dispatch } = useCase();
+  const { settings } = useSettings();
+  const ms = useManuscript(caseFile.id, caseFile.manuscript.fileName);
+  const doc = ms.status === 'ready' ? ms.doc : null;
+  const verdicts = availableVerdicts(settings.enableNotApplicable);
+
+  const [filter, setFilter] = useState<ReviewFilter>(DEFAULT_FILTER);
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [nav, setNav] = useState<NavTarget | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [selection, setSelection] = useState<ViewerSelection | null>(null);
+  const [search, setSearch] = useState<SearchState>({ query: '', synonyms: true, result: null });
+  const searchInput = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  const navSeq = useRef(0);
+
+  const findingOf = useMemo(() => {
+    const m = new Map<string, Finding>();
+    for (const f of caseFile.findings) m.set(f.commentId, f);
+    return m;
+  }, [caseFile.findings]);
+
+  // 판정을 바꿔 필터에서 빠져도 보고 있던 지적사항은 남겨 둔다(갑자기 사라지지 않도록)
+  const visible = caseFile.comments.filter(
+    (c) => c.id === currentId || matchesFilter(c, findingOf.get(c.id), filter),
+  );
+  const current =
+    visible.find((c) => c.id === currentId) ??
+    visible.find((c) => !findingOf.get(c.id)?.reviewed) ??
+    visible[0] ??
+    null;
+  const currentFinding = current ? findingOf.get(current.id) : undefined;
+
+  const go = useCallback((anchor: number, lineIds: readonly number[]) => {
+    navSeq.current += 1;
+    setNav({ anchor, lineIds, seq: navSeq.current });
+  }, []);
+
+  const selectComment = useCallback((id: string) => {
+    setCurrentId(id);
+    setNotice(null);
+  }, []);
+
+  // ── 위치 이동 (F5) ──
+  const locateStatus = new Map<string, string | null>();
+  if (current && doc) {
+    for (const ref of current.locationRefs) {
+      const r = locate(ref, doc);
+      locateStatus.set(ref, r.ok ? null : r.reason);
+    }
+  }
+
+  const onLocate = (ref: string) => {
+    if (!doc) return setNotice('원고가 열려 있지 않아 위치로 이동할 수 없습니다.');
+    const r = locate(ref, doc);
+    if (r.ok) {
+      go(r.anchor, r.lineIds);
+      setNotice(`${ref} → ${r.note}`);
+    } else {
+      setNotice(`${ref}: ${r.reason} 키워드 검색으로 찾아보세요.`);
+    }
+  };
+
+  // ── 키워드 검색 (F6) — 실행한 검색어는 현재 지적사항의 searchTerms 로 기록 ──
+  const runSearch = (raw: string, synonyms = search.synonyms) => {
+    const q = raw.replace(/\s+/g, ' ').trim();
+    if (!q || ms.status !== 'ready') return;
+    const result = ms.index.searchExpanded(q, { synonyms });
+    setSearch({ query: q, synonyms, result: { ...result, ranQuery: q } });
+    if (currentFinding) {
+      const has = currentFinding.searchTerms.some((t) => t.toLowerCase() === q.toLowerCase());
+      if (!has) {
+        dispatch({
+          type: 'finding/update',
+          findingId: currentFinding.id,
+          patch: { searchTerms: [...currentFinding.searchTerms, q] },
+          at: now(),
+        });
+      }
+    }
+  };
+
+  const onPickHit = (line: ExtractedLine) => {
+    go(line.id, [line.id]);
+    setNotice(`검색 결과 → ${lineLabel(line)}`);
+  };
+
+  // ── 근거 지정 (F7) ──
+  const addEvidence = () => {
+    if (!doc || !selection || !currentFinding) return;
+    const e = makeEvidence(doc, selection.firstLineId, selection.lastLineId, selection.quote);
+    if (!e) return;
+    dispatch({
+      type: 'finding/update',
+      findingId: currentFinding.id,
+      patch: {
+        evidence: [...currentFinding.evidence, e],
+        // 근거를 찾았으면 "원고 내 해당 내용 없음"과 동시에 성립할 수 없다
+        ...(currentFinding.noEvidenceInManuscript ? { noEvidenceInManuscript: false } : {}),
+      },
+      at: now(),
+    });
+    window.getSelection()?.removeAllRanges();
+    setSelection(null);
+  };
+
+  const onGoEvidence = (e: Evidence) => {
+    if (!doc) return;
+    const ids = evidenceLineIds(doc, e);
+    if (ids) return go(ids[0]!, ids);
+    // 원고를 다시 열어 줄이 달라졌으면 구절로 찾는다
+    const r = ms.status === 'ready' ? ms.index.search(e.quote.slice(0, 60)) : [];
+    if (r[0]) go(r[0].line.id, [r[0].line.id]);
+    else setNotice('지금 열린 원고에서 이 근거 구절을 찾지 못했습니다.');
+  };
+
+  // ── 뷰어 표시: 현재 지적사항 근거 + 필터에 보이는 다른 지적사항 근거 ──
+  const marks = new Map<number, LineMark>();
+  for (const c of doc ? visible : []) {
+    const f = findingOf.get(c.id);
+    if (!f) continue;
+    const isCurrent = c.id === current?.id;
+    const color = f.verdict ? VERDICT_META[f.verdict].cssVar : null;
+    for (const e of f.evidence) {
+      for (const i of evidenceLineIds(doc!, e) ?? []) {
+        const prev = marks.get(i);
+        marks.set(i, {
+          current: isCurrent || Boolean(prev?.current),
+          // 현재 지적사항의 색이 우선
+          color: isCurrent ? color : prev?.current ? prev.color : (prev?.color ?? color),
+          labels: [...(prev?.labels ?? []), commentLabel(c)],
+        });
+      }
+    }
+  }
+
+  // ── 같은 위치를 가리키는 다른 심사자 지적 (F11 대비) ──
+  const related = useMemo(() => {
+    if (!doc) return new Map<string, string[]>();
+    const items: LocatedComment[] = caseFile.comments.map((c) => {
+      const ids: number[] = [];
+      for (const ref of c.locationRefs) {
+        const r = locate(ref, doc);
+        if (r.ok) ids.push(...r.lineIds);
+      }
+      for (const e of findingOf.get(c.id)?.evidence ?? []) {
+        ids.push(...(evidenceLineIds(doc, e) ?? []));
+      }
+      return { commentId: c.id, reviewerNo: c.reviewerNo, lineIds: ids };
+    });
+    return relatedByLocation(items);
+  }, [caseFile.comments, findingOf, doc]);
+
+  // ── 키보드: J/K 이동 · 1~4 판정 · D 검토 완료 · / 검색 ──
+  const keyState = useRef({ visible, current, currentFinding, verdicts });
+  useEffect(() => {
+    keyState.current = { visible, current, currentFinding, verdicts };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+      const { visible: list, current: cur, currentFinding: f, verdicts: vs } = keyState.current;
+      const idx = cur ? list.findIndex((c) => c.id === cur.id) : -1;
+      const k = e.key.toLowerCase();
+      if (k === 'j' || k === 'k') {
+        const next = list[Math.max(0, Math.min(list.length - 1, idx + (k === 'j' ? 1 : -1)))];
+        if (next) selectComment(next.id);
+      } else if (/^[1-4]$/.test(k) && f) {
+        const v = vs[Number(k) - 1];
+        if (v) {
+          dispatch({
+            type: 'finding/update',
+            findingId: f.id,
+            patch: { verdict: f.verdict === v ? null : v },
+            at: now(),
+          });
+        }
+      } else if (k === 'd' && f && (f.verdict !== null || f.reviewed)) {
+        dispatch({
+          type: 'finding/update',
+          findingId: f.id,
+          patch: { reviewed: !f.reviewed },
+          at: now(),
+        });
+      } else if (k === '/') {
+        e.preventDefault();
+        searchInput.current?.focus();
+      } else {
+        return;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [dispatch, selectComment]);
+
+  // 현재 지적사항이 바뀌면 목록에서 보이게
+  useEffect(() => {
+    if (!current) return;
+    listRef.current
+      ?.querySelector(`[data-comment-id="${current.id}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (caseFile.comments.length === 0) {
+    return (
+      <section className="page">
+        <h1>상세 검토</h1>
+        <div className="empty">
+          <p>검토할 지적사항이 없습니다.</p>
+          <p className="muted">심사의견을 열고 지적사항 정리 단계에서 분리 결과를 확인하세요.</p>
+          <Link to="../comments" className="btn primary">
+            지적사항 정리로
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  const total = caseFile.findings.length;
+  const decided = caseFile.findings.filter((f) => f.verdict !== null).length;
+  const reviewed = caseFile.findings.filter((f) => f.reviewed).length;
+  const labelOf = (id: string) => {
+    const c = caseFile.comments.find((x) => x.id === id);
+    return c ? commentLabel(c) : '?';
+  };
+  const reviewers = REVIEWER_NOS.filter((n) => caseFile.comments.some((c) => c.reviewerNo === n));
 
   return (
     <section className="review-layout">
       <div className="review-toolbar">
-        <span className="muted">필터(심사자·판정)와 진행률은 4단계에서 연결됩니다.</span>
+        <label className="small">
+          심사자{' '}
+          <select
+            value={filter.reviewer}
+            onChange={(e) =>
+              setFilter({
+                ...filter,
+                reviewer: e.target.value === 'all' ? 'all' : (Number(e.target.value) as ReviewerNo),
+              })
+            }
+          >
+            <option value="all">전체</option>
+            {reviewers.map((n) => (
+              <option key={n} value={n}>
+                심사자 {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="small">
+          판정{' '}
+          <select
+            value={filter.verdict}
+            onChange={(e) =>
+              setFilter({ ...filter, verdict: e.target.value as ReviewFilter['verdict'] })
+            }
+          >
+            <option value="all">전체</option>
+            <option value="none">미판정</option>
+            {verdicts.map((v) => (
+              <option key={v} value={v}>
+                {VERDICT_META[v].label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="small">
+          <input
+            type="checkbox"
+            checked={filter.onlyUnreviewed}
+            onChange={(e) => setFilter({ ...filter, onlyUnreviewed: e.target.checked })}
+          />
+          검토 미완료만
+        </label>
+        <span className="muted small">
+          표시 {visible.length}/{caseFile.comments.length}
+        </span>
+        <div className="review-progress" title="검토 완료 / 전체 지적사항">
+          <progress max={total} value={reviewed} />
+          <span className="small">
+            판정 {decided} · <b>검토 완료 {reviewed}</b> / {total}
+          </span>
+        </div>
+        <span className="muted small kbd-hint">
+          <kbd>J</kbd>/<kbd>K</kbd> 이동 · <kbd>1</kbd>~<kbd>{verdicts.length}</kbd> 판정 ·{' '}
+          <kbd>D</kbd> 검토 완료 · <kbd>/</kbd> 검색
+        </span>
       </div>
+
       <div className="review-cards pane">
-        <h2>지적사항</h2>
-        <p className="muted">
-          {hasComments
-            ? '지적사항 카드(원문·위치 링크·판정 버튼·의견)가 여기에 표시됩니다.'
-            : '지적사항이 없습니다. 지적사항 정리 단계를 먼저 마치세요.'}
-        </p>
+        {visible.length === 0 ? (
+          <div className="empty small">
+            <p>필터 조건에 맞는 지적사항이 없습니다.</p>
+            <button type="button" className="btn small" onClick={() => setFilter(DEFAULT_FILTER)}>
+              필터 해제
+            </button>
+          </div>
+        ) : (
+          <ol ref={listRef} className="finding-list">
+            {visible.map((c) => {
+              const f = findingOf.get(c.id);
+              const isCurrent = c.id === current?.id;
+              return (
+                <li key={c.id} data-comment-id={c.id} className={isCurrent ? 'current' : ''}>
+                  {isCurrent && f ? (
+                    <FindingCard
+                      comment={c}
+                      finding={f}
+                      verdicts={verdicts}
+                      related={(related.get(c.id) ?? []).map((id) => ({ id, label: labelOf(id) }))}
+                      locateStatus={locateStatus}
+                      onLocate={onLocate}
+                      onSearchText={(t) => runSearch(t)}
+                      onGoEvidence={onGoEvidence}
+                      onSelectComment={selectComment}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      className="finding-row"
+                      onClick={() => selectComment(c.id)}
+                    >
+                      <span
+                        className="swatch"
+                        style={{
+                          background: f?.verdict
+                            ? `var(${VERDICT_META[f.verdict].cssVar})`
+                            : 'transparent',
+                        }}
+                        title={f?.verdict ? VERDICT_META[f.verdict].label : '미판정'}
+                      />
+                      <span className="comment-no">{commentLabel(c)}</span>
+                      <span className="truncate">{c.text}</span>
+                      {f?.reviewed && <span title="검토 완료">✓</span>}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </div>
+
       <div className="review-search pane">
-        <h2>키워드 검색</h2>
-        <p className="muted">지적사항의 단어를 골라 원고 전체에서 찾은 결과가 여기에 표시됩니다.</p>
+        <SearchPanel
+          ref={searchInput}
+          state={search}
+          onChange={(patch) => setSearch((s) => ({ ...s, ...patch }))}
+          onSearch={(q) => runSearch(q)}
+          onPick={onPickHit}
+          disabledReason={ms.status === 'ready' ? null : '원고가 열려 있어야 검색할 수 있습니다.'}
+          recordTarget={current ? commentLabel(current) : null}
+        />
       </div>
+
       <div className="review-viewer pane">
-        <h2>원고</h2>
-        <p className="muted">
-          {caseFile.manuscript.fileName
-            ? caseFile.manuscript.fileName
-            : '원고 파일이 아직 열리지 않았습니다.'}
-        </p>
+        {ms.status === 'loading' && <p className="muted">원고를 불러오는 중…</p>}
+        {ms.status === 'missing' && (
+          <div className="empty">
+            <p>이 브라우저에 원고 파일이 없습니다.</p>
+            <p className="muted">
+              다른 컴퓨터에서 불러온 작업이면 원고 파일을 다시 열어야 위치 이동·검색·근거 지정을 할
+              수 있습니다.
+            </p>
+            <Link to="../files" className="btn primary">
+              파일 열기로
+            </Link>
+          </div>
+        )}
+        {doc && (
+          <ManuscriptViewer
+            doc={doc}
+            nav={nav}
+            marks={marks}
+            onSelect={setSelection}
+            header={
+              <div className="viewer-bar">
+                <span className="small truncate">
+                  <b>{caseFile.manuscript.fileName}</b>
+                  {notice && <span className="muted"> · {notice}</span>}
+                </span>
+                {selection && (
+                  <span className="selection-actions">
+                    <span className="small truncate quote-preview">“{selection.quote.trim()}”</span>
+                    <button
+                      type="button"
+                      className="btn small primary"
+                      disabled={!currentFinding}
+                      onClick={addEvidence}
+                    >
+                      {current ? `${commentLabel(current)}의 근거로 지정` : '근거로 지정'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() => runSearch(selection.quote)}
+                    >
+                      이 구절로 검색
+                    </button>
+                  </span>
+                )}
+              </div>
+            }
+          />
+        )}
       </div>
     </section>
   );

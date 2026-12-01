@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import type { ExtractedDoc, ExtractedLine } from '../extract/types';
+import { locate, parseLocationRef } from './locationRef';
+import { evidenceLineIds, formatLocation, makeEvidence } from './evidence';
+import { ManuscriptIndex } from '../search/manuscriptIndex';
+import { expandQuery } from '../search/synonyms';
+
+function line(
+  id: number,
+  page: number | null,
+  lineNo: number | null,
+  text: string,
+  kind: ExtractedLine['kind'] = 'body',
+  section: string | null = null,
+): ExtractedLine {
+  return { id, page, indexInPage: id, lineNo, text, kind, section, gapBefore: false, box: null };
+}
+
+const DOC: Pick<ExtractedDoc, 'lines' | 'source' | 'lineNumbered'> = {
+  source: 'pdf',
+  lineNumbered: true,
+  lines: [
+    line(0, 1, 1, '2 Methods', 'heading', '2 Methods'),
+    line(1, 1, 2, '2.1 Participants', 'heading', '2.1 Participants'),
+    line(2, 1, 3, 'Twenty healthy male participants volunteered.', 'body', '2.1 Participants'),
+    line(3, 2, 4, 'Mean age was 24 years (SD 3).', 'body', '2.1 Participants'),
+    line(4, 2, 5, '2.3 Statistical analysis', 'heading', '2.3 Statistical analysis'),
+    line(
+      5,
+      2,
+      6,
+      'A repeated-measures ANOVA was used, as shown in Table 1.',
+      'body',
+      '2.3 Statistical analysis',
+    ),
+    line(6, 3, 7, 'Table 1. Participant characteristics', 'caption', '2.3 Statistical analysis'),
+    line(7, 3, 8, 'Figure 1 shows heart rate responses.', 'body', '2.3 Statistical analysis'),
+    line(8, 3, 9, 'y = a + bx (2)', 'body', '2.3 Statistical analysis'),
+  ],
+};
+
+describe('parseLocationRef', () => {
+  it.each([
+    ['p. 5', { kind: 'page', ranges: [{ from: 5, to: 5 }] }],
+    ['pp. 5–6', { kind: 'page', ranges: [{ from: 5, to: 6 }] }],
+    [
+      'lines 120-125, 130',
+      {
+        kind: 'line',
+        ranges: [
+          { from: 120, to: 125 },
+          { from: 130, to: 130 },
+        ],
+      },
+    ],
+    ['lines 120-25', { kind: 'line', ranges: [{ from: 120, to: 125 }] }],
+    ['Table S2', { kind: 'table', label: 'S2' }],
+    ['Fig. 1B', { kind: 'figure', label: '1' }],
+    ['Section 2.3', { kind: 'section', number: '2.3' }],
+    ['Eq. (4)', { kind: 'equation', number: 4 }],
+  ])('%s', (ref, expected) => {
+    expect(parseLocationRef(ref)).toEqual(expected);
+  });
+
+  it('모르는 표기는 null', () => {
+    expect(parseLocationRef('Appendix A')).toBeNull();
+  });
+});
+
+describe('locate', () => {
+  const ids = (ref: string) => {
+    const r = locate(ref, DOC);
+    return r.ok ? { anchor: r.anchor, lineIds: r.lineIds } : r.reason;
+  };
+
+  it('쪽 → 그 쪽 첫 줄로 이동(하이라이트 없음)', () => {
+    expect(ids('p. 2')).toEqual({ anchor: 3, lineIds: [] });
+  });
+  it('줄번호 범위', () => {
+    expect(ids('lines 3-4')).toEqual({ anchor: 2, lineIds: [2, 3] });
+  });
+  it('표는 본문 언급보다 캡션', () => {
+    expect(ids('Table 1')).toEqual({ anchor: 6, lineIds: [6] });
+  });
+  it('캡션이 없으면 본문 언급', () => {
+    expect(ids('Figure 1')).toEqual({ anchor: 7, lineIds: [7] });
+  });
+  it('Table 1 은 Table 10 과 구분', () => {
+    expect(locate('Table 10', DOC).ok).toBe(false);
+  });
+  it('절 제목과 식 번호', () => {
+    expect(ids('Section 2.3')).toEqual({ anchor: 4, lineIds: [4] });
+    expect(ids('Eq. (2)')).toEqual({ anchor: 8, lineIds: [8] });
+  });
+  it('없는 위치·해석 불가 사유를 돌려준다', () => {
+    expect(ids('p. 9')).toMatch(/쪽이 없습니다/);
+    expect(locate('lines 1-2', { ...DOC, lineNumbered: false }).ok).toBe(false);
+    expect(locate('p. 1', { ...DOC, source: 'docx' }).ok).toBe(false);
+  });
+});
+
+describe('makeEvidence', () => {
+  it('첫 줄 기준 위치(쪽·줄·절)와 줄 범위를 담는다', () => {
+    const e = makeEvidence(DOC, 3, 2, ' Twenty healthy\n male ')!;
+    expect(e.quote).toBe('Twenty healthy male');
+    expect(e.location).toEqual({ page: 1, line: 3, section: '2.1 Participants' });
+    expect(e.lineRange).toEqual({ first: 2, last: 3 });
+    expect(formatLocation(e.location)).toBe('1쪽 · 3행 · 2.1 Participants');
+  });
+  it('Word 원고는 문단 번호', () => {
+    const e = makeEvidence(
+      { ...DOC, source: 'docx', lines: [line(0, null, null, 'Hello')] },
+      0,
+      0,
+      'Hello',
+    )!;
+    expect(formatLocation(e.location)).toBe('문단 1');
+  });
+  it('빈 구절은 null', () => {
+    expect(makeEvidence(DOC, 0, 0, '  ')).toBeNull();
+  });
+});
+
+describe('동의어 확장 검색', () => {
+  it('사전의 여러 단어 표현을 한 단위로 묶는다', () => {
+    expect(expandQuery('Sample size of males').map((u) => u.text)).toEqual([
+      'sample size',
+      'of',
+      'males',
+    ]);
+    expect(expandQuery('males')[0]!.alternatives).toContain('men');
+  });
+
+  const index = new ManuscriptIndex(DOC);
+
+  it('동의어로 찾는다 (subjects → participants)', () => {
+    const r = index.searchExpanded('subjects');
+    expect(r.hits.map((h) => h.line.id)).toEqual(expect.arrayContaining([2]));
+    expect(index.searchExpanded('subjects', { synonyms: false }).hits).toHaveLength(0);
+  });
+
+  it('여러 단어는 AND, 결과가 없으면 OR 로 다시', () => {
+    const and = index.searchExpanded('analysis of variance');
+    expect(and.combinedWith).toBe('AND');
+    expect(and.hits.map((h) => h.line.id)).toContain(5);
+    const or = index.searchExpanded('participants zebra');
+    expect(or.combinedWith).toBe('OR');
+    expect(or.hits.length).toBeGreaterThan(0);
+  });
+
+  it('짧은 약어는 앞부분 일치를 하지 않는다 (sd ≠ sdk…, se ≠ section)', () => {
+    const r = index.searchExpanded('se');
+    expect(r.hits.map((h) => h.line.id)).not.toContain(4);
+  });
+});
+
+describe('evidenceLineIds', () => {
+  it('저장된 줄 범위가 지금 원고의 구절과 맞을 때만 쓴다', () => {
+    const e = makeEvidence(DOC, 2, 3, 'Twenty healthy male participants volunteered. Mean age')!;
+    expect(evidenceLineIds(DOC, e)).toEqual([2, 3]);
+    expect(evidenceLineIds(DOC, { ...e, lineRange: { first: 5, last: 6 } })).toBeNull();
+    expect(evidenceLineIds(DOC, { ...e, lineRange: { first: 50, last: 51 } })).toBeNull();
+    expect(evidenceLineIds(DOC, { quote: e.quote })).toBeNull();
+  });
+});
