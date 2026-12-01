@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-`PLAN.md` 로드맵 2단계(F1 파일 열기, F2 텍스트 추출·색인)까지 완료. React 19 + Vite + TypeScript. 이 저장소는 소유권을 기록하지 않는 드라이브(E:)에 있어 git 명령에 `-c safe.directory=E:/0_Vibe_Coding/Dev_review-check`가 필요할 수 있다. 구현은 `PRD.md`의 기술 구성안과 `PLAN.md` 순서를 기준으로 하고, PRD에 적힌 결정(스택, 판정 기준, 데이터 구조, 미결 사항)을 임의로 바꾸지 말 것.
+`PLAN.md` 로드맵 3단계(F1 파일 열기, F2 텍스트 추출·색인, F3·F4 지적사항 분리·편집)까지 완료. React 19 + Vite + TypeScript. 이 저장소는 소유권을 기록하지 않는 드라이브(E:)에 있어 git 명령에 `-c safe.directory=E:/0_Vibe_Coding/Dev_review-check`가 필요할 수 있다. 구현은 `PRD.md`의 기술 구성안과 `PLAN.md` 순서를 기준으로 하고, PRD에 적힌 결정(스택, 판정 기준, 데이터 구조, 미결 사항)을 임의로 바꾸지 말 것.
 
 ## 명령
 
@@ -27,6 +27,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `src/lib/storage/` — `db.ts`(idb: `cases`·`summaries`·`settings` 스토어), `caseFile.ts`(.json 직렬화·검증·마이그레이션 자리).
 - `src/lib/extract/` — 텍스트 추출. `assemble.ts`·`layout.ts`·`lineNumbers.ts`·`structure.ts`는 PDF.js에 의존하지 않는 순수 함수(줄 묶기, 문단 간격, 줄번호 인식, 절 제목·캡션 판별)이고, `pdf.ts`(PDF.js, 워커는 번들 내 `?url`)·`docx.ts`(mammoth)는 동적 import로 불러온다. 결과는 공통 포맷 `ExtractedDoc`(줄 단위: 쪽·줄번호·절·종류·좌표).
 - 심사의견 원문은 `toSourceText()`로 `Review.sourceText`가 되며(문단 간격 = 빈 줄), 지적사항 span은 이 문자열 기준이다. 원본 파일 Blob과 `ExtractedDoc`은 IndexedDB `documents` 저장소(작업 파일 .json에는 미포함).
+- `src/lib/split/` — `splitComments.ts`(심사의견 원문 → 지적사항 span, 순수 함수; 제외된 원문 계산 `uncoveredSpans`), `locationRefs.ts`(위치 표기 원문 추출 — 해석·이동은 F5).
+- `src/state/commentEdits.ts` — 자동 분리·다시 분리·합치기·나누기·삭제/되돌리기·제외 원문 추가. 불변조건: `Comment.text === commentText(sourceText, spans)`, 지적사항당 Finding 1개, 판정 기록 있는 Finding 은 구조 편집으로 잃지 않음(합치기 차단·나누기는 앞부분이 승계), 구조 편집도 `history`에 기록(target `comment`/`review`). `Review.splitAt`이 있으면 자동 분리를 다시 돌리지 않는다.
 - `src/lib/search/manuscriptIndex.ts` — MiniSearch 줄 단위 색인(메모리 전용, 줄 끝 하이픈 복원).
 - `src/test-utils/minipdf.ts` — 테스트·샘플용 최소 PDF 생성기. `pdf.integration.test.ts`가 PDF.js legacy 빌드로 실제 추출을 검증한다.
 - `src/app/` — HashRouter 라우팅(`/`, `/new`, `/case/:id/{files,comments,review,report}`), 레이아웃.

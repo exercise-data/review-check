@@ -1,4 +1,4 @@
-import type { CaseFile, Manuscript, ReviewerNo } from '../types/case';
+import type { CaseFile, Comment, Finding, Manuscript, ReviewerNo, TextSpan } from '../types/case';
 import {
   removeReviewFile,
   setCommentOpinion,
@@ -10,10 +10,19 @@ import {
   type ManuscriptFileInfo,
   type ReviewFileInfo,
 } from './caseModel';
+import {
+  addCommentFromSpan,
+  autoSplitReview,
+  confirmSplit,
+  deleteComment,
+  mergeComments,
+  resplitReview,
+  restoreComment,
+  splitComment,
+} from './commentEdits';
 
 /**
  * 열려 있는 작업 1건의 상태 전이. `at`(ISO 시각)을 액션에 담아 리듀서를 결정적으로 유지한다.
- * 지적사항 합치기·나누기·삭제 액션은 3단계(PLAN 6절)에서 추가한다.
  */
 export type CaseAction =
   | { type: 'case/load'; case: CaseFile }
@@ -26,7 +35,15 @@ export type CaseAction =
   | { type: 'review/setFile'; reviewerNo: ReviewerNo; info: ReviewFileInfo; at: string }
   | { type: 'review/remove'; reviewerNo: ReviewerNo; at: string }
   | { type: 'finding/update'; findingId: string; patch: FindingPatch; at: string }
-  | { type: 'comment/setOpinion'; commentId: string; isOpinion: boolean; at: string };
+  | { type: 'comment/setOpinion'; commentId: string; isOpinion: boolean; at: string }
+  | { type: 'review/autoSplit'; reviewId: string; at: string }
+  | { type: 'review/resplit'; reviewId: string; at: string }
+  | { type: 'review/confirmSplit'; reviewId: string; confirmed: boolean; at: string }
+  | { type: 'comment/merge'; commentIds: string[]; at: string }
+  | { type: 'comment/split'; commentId: string; textOffset: number; at: string }
+  | { type: 'comment/delete'; commentId: string; at: string }
+  | { type: 'comment/restore'; comment: Comment; findings: Finding[]; at: string }
+  | { type: 'comment/addFromSpan'; reviewId: string; span: TextSpan; at: string };
 
 export function caseReducer(state: CaseFile | null, action: CaseAction): CaseFile | null {
   if (action.type === 'case/load') return action.case;
@@ -44,5 +61,21 @@ export function caseReducer(state: CaseFile | null, action: CaseAction): CaseFil
       return updateFinding(state, action.findingId, action.patch, action.at);
     case 'comment/setOpinion':
       return setCommentOpinion(state, action.commentId, action.isOpinion, action.at);
+    case 'review/autoSplit':
+      return autoSplitReview(state, action.reviewId, action.at);
+    case 'review/resplit':
+      return resplitReview(state, action.reviewId, action.at);
+    case 'review/confirmSplit':
+      return confirmSplit(state, action.reviewId, action.confirmed, action.at);
+    case 'comment/merge':
+      return mergeComments(state, action.commentIds, action.at);
+    case 'comment/split':
+      return splitComment(state, action.commentId, action.textOffset, action.at);
+    case 'comment/delete':
+      return deleteComment(state, action.commentId, action.at);
+    case 'comment/restore':
+      return restoreComment(state, action.comment, action.findings, action.at);
+    case 'comment/addFromSpan':
+      return addCommentFromSpan(state, action.reviewId, action.span, action.at);
   }
 }

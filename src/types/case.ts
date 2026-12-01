@@ -41,6 +41,10 @@ export interface Review {
    * 분리·합치기·나누기를 해도 원문은 다시 쓰이지 않는다.
    */
   sourceText: string | null;
+  /** 지적사항 자동 분리를 실행한 시각 — 있으면 다시 자동 분리하지 않는다(사용자가 모두 지운 경우 포함) */
+  splitAt?: string | null;
+  /** 편집위원이 분리 결과를 확인한 시각 (화면 3 → 4 진행 안내용) */
+  splitConfirmedAt?: string | null;
 }
 
 /** Review.sourceText 안의 [start, end) 문자 구간 */
@@ -112,7 +116,7 @@ export interface HistoryEntry {
   id: string;
   /** ISO 8601 */
   at: string;
-  target: { kind: 'finding' | 'comment'; id: string };
+  target: { kind: 'finding' | 'comment' | 'review'; id: string };
   field: string;
   before: unknown;
   after: unknown;
