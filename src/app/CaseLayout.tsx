@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
 import type { CaseFile } from '../types/case';
 import { loadCase } from '../lib/storage/db';
+import { exportCaseFile, exportReminder, lastExportedAt } from '../lib/storage/exportLog';
 import { CaseProvider } from '../state/CaseProvider';
 import { useCase, type SaveStatus } from '../state/caseContext';
 
@@ -61,9 +62,24 @@ const SAVE_LABEL: Record<SaveStatus, string> = {
 };
 
 function CaseHeader() {
+  const navigate = useNavigate();
   const { caseFile, saveStatus } = useCase();
   const { manuscript, findings } = caseFile;
   const reviewed = findings.filter((f) => f.reviewed).length;
+  const [exportedAt, setExportedAt] = useState(() => lastExportedAt(caseFile.id));
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // 내보내기 권장 안내를 1분마다 다시 판단
+  useEffect(() => {
+    const t = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const reminder = exportReminder(caseFile, exportedAt, nowMs);
+
+  const onExport = () => {
+    exportCaseFile(caseFile);
+    setExportedAt(lastExportedAt(caseFile.id));
+  };
 
   return (
     <div className="case-header">
@@ -87,6 +103,34 @@ function CaseHeader() {
         <span className={`save-status ${saveStatus}`} role="status">
           {SAVE_LABEL[saveStatus]}
         </span>
+        {reminder && (
+          <span
+            className="export-reminder small"
+            title="작업은 이 브라우저에만 저장되어 있어 브라우저 데이터를 지우면 사라집니다."
+          >
+            {reminder === 'never' ? '아직 백업 안 함' : '백업 이후 변경됨'}
+          </span>
+        )}
+        <button
+          type="button"
+          className={`btn small ${reminder ? 'primary' : ''}`}
+          onClick={onExport}
+          title={
+            exportedAt
+              ? `마지막 내보내기: ${new Date(exportedAt).toLocaleString('ko-KR')}`
+              : '작업 파일(.json)로 이 컴퓨터에 백업합니다'
+          }
+        >
+          작업 파일 내보내기
+        </button>
+        <button
+          type="button"
+          className="btn small"
+          title="결정 후 이 브라우저에서 작업과 원고·심사의견 파일을 지웁니다"
+          onClick={() => navigate(`/?delete=${encodeURIComponent(caseFile.id)}`)}
+        >
+          삭제
+        </button>
       </div>
     </div>
   );

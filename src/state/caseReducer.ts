@@ -1,8 +1,18 @@
-import type { CaseFile, Comment, Finding, Manuscript, ReviewerNo, TextSpan } from '../types/case';
+import type {
+  CaseFile,
+  Comment,
+  Finding,
+  Manuscript,
+  ReportDraft,
+  ReportLanguage,
+  ReviewerNo,
+  TextSpan,
+} from '../types/case';
 import {
   removeReviewFile,
   setCommentOpinion,
   setManuscriptFile,
+  setReportDraft,
   setReviewFile,
   updateFinding,
   updateManuscript,
@@ -43,7 +53,8 @@ export type CaseAction =
   | { type: 'comment/split'; commentId: string; textOffset: number; at: string }
   | { type: 'comment/delete'; commentId: string; at: string }
   | { type: 'comment/restore'; comment: Comment; findings: Finding[]; at: string }
-  | { type: 'comment/addFromSpan'; reviewId: string; span: TextSpan; at: string };
+  | { type: 'comment/addFromSpan'; reviewId: string; span: TextSpan; at: string }
+  | { type: 'report/setDraft'; lang: ReportLanguage; draft: ReportDraft | null; at: string };
 
 export function caseReducer(state: CaseFile | null, action: CaseAction): CaseFile | null {
   if (action.type === 'case/load') return action.case;
@@ -77,5 +88,7 @@ export function caseReducer(state: CaseFile | null, action: CaseAction): CaseFil
       return restoreComment(state, action.comment, action.findings, action.at);
     case 'comment/addFromSpan':
       return addCommentFromSpan(state, action.reviewId, action.span, action.at);
+    case 'report/setDraft':
+      return setReportDraft(state, action.lang, action.draft, action.at);
   }
 }

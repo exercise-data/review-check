@@ -1,3 +1,5 @@
+import type { ReportLanguage } from './case';
+
 /**
  * 앱 설정 — PRD 미결 사항은 여기서 값으로 다뤄, 코드에 한쪽으로 못 박지 않는다.
  */
@@ -11,7 +13,7 @@ export interface AppSettings {
    * 리포트 기본 언어 (PRD 미결: 영문 결정서 첨부용 vs 국문 내부 기록용).
    * null 이면 기본값 없음 — 리포트 화면에서 매번 고른다.
    */
-  defaultReportLanguage: 'en' | 'ko' | null;
+  defaultReportLanguage: ReportLanguage | null;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {

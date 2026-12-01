@@ -139,6 +139,18 @@ export interface CaseFile {
   comments: Comment[];
   findings: Finding[];
   history: HistoryEntry[];
+  /** 리포트 '수정후 재심사' 근거 문안 — 편집위원이 고친 본문(언어별). 없으면 자동 초안을 보여 준다 */
+  reportDrafts?: Partial<Record<ReportLanguage, ReportDraft>>;
+}
+
+/** 리포트 언어 — 기본값은 PRD 미결(설정 AppSettings.defaultReportLanguage) */
+export type ReportLanguage = 'en' | 'ko';
+
+export interface ReportDraft {
+  text: string;
+  /** 편집을 시작할 때의 자동 초안 — 지금 초안과 다르면 판정 기록이 그 뒤에 바뀐 것 */
+  generatedFrom: string;
+  updatedAt: string;
 }
 
 /** 작업 목록 화면용 요약 (전체 케이스를 매번 읽지 않도록 함께 저장) */

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-`PLAN.md` 로드맵 4단계(F1 파일 열기, F2 텍스트 추출·색인, F3·F4 지적사항 분리·편집, F5~F7 상세 검토)까지 완료. React 19 + Vite + TypeScript. 이 저장소는 소유권을 기록하지 않는 드라이브(E:)에 있어 git 명령에 `-c safe.directory=E:/0_Vibe_Coding/Dev_review-check`가 필요할 수 있다. 구현은 `PRD.md`의 기술 구성안과 `PLAN.md` 순서를 기준으로 하고, PRD에 적힌 결정(스택, 판정 기준, 데이터 구조, 미결 사항)을 임의로 바꾸지 말 것.
+`PLAN.md` 로드맵 5단계(F1~F9 MVP 기능 전체: 파일 열기, 추출·색인, 지적사항 분리·편집, 상세 검토, 리포트, 저장·불러오기)까지 완료. 다음은 6단계(기밀성 검증·테스트, 공개 논문으로 시험). React 19 + Vite + TypeScript. 이 저장소는 소유권을 기록하지 않는 드라이브(E:)에 있어 git 명령에 `-c safe.directory=E:/0_Vibe_Coding/Dev_review-check`가 필요할 수 있다. 구현은 `PRD.md`의 기술 구성안과 `PLAN.md` 순서를 기준으로 하고, PRD에 적힌 결정(스택, 판정 기준, 데이터 구조, 미결 사항)을 임의로 바꾸지 말 것.
 
 ## 명령
 
@@ -34,6 +34,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `src/state/reviewRules.ts` — 리포트 누락 기준(`missingForReport`: 부분·다름에 근거·의견 필요, '다름'+원고 내 해당 내용 없음은 검색어가 근거 대체), 필터, 같은 위치 다른 심사자 연결.
 - `src/features/review/` — 상세 검토. 원고 뷰어는 추출 텍스트를 그린다(PDF 원본 렌더링 아님). 검색을 실행하면 현재 지적사항의 `searchTerms`에 자동 기록된다.
 - `src/test-utils/minipdf.ts` — 테스트·샘플용 최소 PDF 생성기. `pdf.integration.test.ts`가 PDF.js legacy 빌드로 실제 추출을 검증한다.
+- `src/lib/report/` — `reportModel.ts`(검토 완료 판정만 담는 `buildReport`, 리포트 게이트 `checkGate`, 근거 문안 초안 `draftText`), `i18n.ts`(영문·국문 문구), `reportDocx.ts`(docx 동적 import). 미리보기·Word·인쇄가 같은 모델을 그린다. 초안은 판정·근거·의견을 옮길 뿐 새 판단이나 저자 결정서 처리 방침(미결)을 넣지 않는다. 편집한 문안은 `CaseFile.reportDrafts`.
+- `src/lib/storage/exportLog.ts` — .json 내보내기와 "백업 권장" 판단. 마지막 내보내기 시각은 작업 파일이 아니라 localStorage(내보내자마자 변경됨이 되지 않도록). 삭제는 작업 목록 한 곳에서 처리(작업 화면은 `/?delete=ID`로 이동).
 - `src/app/` — HashRouter 라우팅(`/`, `/new`, `/case/:id/{files,comments,review,report}`), 레이아웃.
 - `src/features/<화면>/` — 화면별 컴포넌트.
 - 기밀성 장치: ESLint가 앱 코드의 `fetch`/`XMLHttpRequest`/`WebSocket`/`sendBeacon` 사용을 에러로 막고, 빌드 시 CSP(`connect-src 'self' blob:`)가 주입된다. 라이브러리가 외부 리소스를 요구하면 번들/`public/`에 포함시켜 해결할 것(CSP 완화 금지).

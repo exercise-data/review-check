@@ -5,6 +5,8 @@ import {
   type Finding,
   type HistoryEntry,
   type Manuscript,
+  type ReportDraft,
+  type ReportLanguage,
   type Review,
   type ReviewerNo,
   type TrackedField,
@@ -192,4 +194,31 @@ export function updateManuscript(
   at: string,
 ): CaseFile {
   return { ...c, manuscript: { ...c.manuscript, ...patch }, updatedAt: at };
+}
+
+/** 리포트 근거 문안 저장(null = 편집본을 버리고 자동 초안으로 되돌림) */
+export function setReportDraft(
+  c: CaseFile,
+  lang: ReportLanguage,
+  draft: ReportDraft | null,
+  at: string,
+): CaseFile {
+  const drafts = { ...c.reportDrafts };
+  if (draft) drafts[lang] = draft;
+  else if (lang in drafts) delete drafts[lang];
+  else return c;
+  return { ...c, reportDrafts: drafts, updatedAt: at };
+}
+
+/**
+ * 불러온 작업 파일을 이 브라우저의 같은 작업과 별개인 사본으로 만든다(새 ID).
+ * 원고·심사의견 원본 파일은 작업 파일에 없으므로 사본에서도 다시 열어야 한다.
+ */
+export function asImportedCopy(c: CaseFile, at: string): CaseFile {
+  return {
+    ...c,
+    id: newId('case'),
+    createdAt: at,
+    updatedAt: at,
+  };
 }

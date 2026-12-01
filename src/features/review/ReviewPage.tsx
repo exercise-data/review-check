@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { Evidence, Finding, ReviewerNo } from '../../types/case';
 import { REVIEWER_NOS } from '../../types/case';
 import { useCase, useSettings } from '../../state/caseContext';
@@ -43,8 +43,13 @@ export function ReviewPage() {
   const doc = ms.status === 'ready' ? ms.doc : null;
   const verdicts = availableVerdicts(settings.enableNotApplicable);
 
-  const [filter, setFilter] = useState<ReviewFilter>(DEFAULT_FILTER);
-  const [currentId, setCurrentId] = useState<string | null>(null);
+  // 리포트의 누락 경고에서 넘어오면 해당 지적사항(?comment=) 또는 검토 미완료(?unreviewed=1)로 연다
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState<ReviewFilter>(() => ({
+    ...DEFAULT_FILTER,
+    onlyUnreviewed: params.get('unreviewed') === '1',
+  }));
+  const [currentId, setCurrentId] = useState<string | null>(() => params.get('comment'));
   const [nav, setNav] = useState<NavTarget | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selection, setSelection] = useState<ViewerSelection | null>(null);

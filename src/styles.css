@@ -1005,3 +1005,222 @@ kbd {
 .ms-line.ev-other {
   border-left-color: color-mix(in srgb, var(--mark, var(--muted)) 55%, transparent);
 }
+
+/* ── 작업 목록 · 백업 · 삭제 ───────────────────────────── */
+.page.drag-over {
+  outline: 3px dashed var(--accent);
+  outline-offset: -8px;
+}
+.progress-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.progress-cell progress {
+  width: 6rem;
+}
+.row-actions {
+  display: flex;
+  gap: 0.3rem;
+  justify-content: flex-end;
+}
+.export-reminder {
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: #fff4e0;
+  color: #9a5b00;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgb(15 23 42 / 0.35);
+}
+.modal {
+  width: min(34rem, calc(100vw - 2rem));
+  padding: 1.2rem 1.4rem;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.2);
+}
+.modal h2 {
+  font-size: 1.1rem;
+}
+.modal .actions {
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.compare th,
+.compare td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+/* ── 리포트 ───────────────────────────── */
+.report-page .page-head .actions {
+  align-items: center;
+}
+.lang-choice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0;
+  padding: 0 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.lang-choice legend {
+  padding: 0 0.2rem;
+}
+.gate-confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0.6rem 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--verdict-partial);
+  border-radius: 6px;
+  background: #fff8ea;
+}
+.gate-panel {
+  margin: 0.6rem 0 1rem;
+  padding: 0.7rem 1rem;
+  border-left: 4px solid var(--verdict-partial);
+  border-radius: 6px;
+  background: #fffaf0;
+}
+.gate-missing h2 {
+  margin: 0 0 0.3rem;
+  color: #9a5b00;
+}
+.gate-missing ul {
+  margin: 0 0 0.4rem;
+  padding-left: 1.2rem;
+}
+.report-columns {
+  display: grid;
+  grid-template-columns: minmax(320px, 2fr) 3fr;
+  gap: 1.2rem;
+  align-items: start;
+}
+.draft-text {
+  width: 100%;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  resize: vertical;
+}
+.report-preview {
+  min-width: 0;
+}
+.report-doc {
+  padding: 1.6rem 2rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 0.92rem;
+}
+.report-doc h1 {
+  font-size: 1.3rem;
+}
+.report-doc h2 {
+  margin-top: 1.4rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 1.05rem;
+}
+.report-doc h3 {
+  margin: 1rem 0 0.3rem;
+  font-size: 0.95rem;
+}
+.report-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.15rem 1rem;
+  margin: 0 0 0.6rem;
+}
+.report-meta dt {
+  font-weight: 600;
+}
+.report-meta dd {
+  margin: 0;
+}
+.report-scope,
+.report-lead {
+  color: #4b5563;
+  font-style: italic;
+}
+.report-counts {
+  display: flex;
+  gap: 1.2rem;
+  padding: 0;
+  list-style: none;
+}
+.report-counts li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.report-item blockquote {
+  margin: 0.2rem 0 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border-left: 3px solid var(--border);
+  color: #374151;
+}
+.report-item p {
+  margin: 0.25rem 0;
+}
+.report-draft {
+  white-space: pre-wrap;
+}
+
+/* 인쇄(→ PDF 저장): 리포트 본문만 */
+@media print {
+  @page {
+    margin: 18mm;
+  }
+  :root {
+    background: #fff;
+  }
+  .app {
+    min-width: 0;
+    height: auto;
+    display: block;
+  }
+  .app-header,
+  .case-header,
+  .no-print {
+    display: none !important;
+  }
+  .page {
+    padding: 0;
+    max-width: none;
+    overflow: visible;
+  }
+  .report-columns {
+    display: block;
+  }
+  .report-doc {
+    padding: 0;
+    border: none;
+  }
+  .report-item {
+    break-inside: avoid;
+  }
+  .swatch {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
