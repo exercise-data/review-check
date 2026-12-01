@@ -1,0 +1,7 @@
+node_modules
+dist
+*.local
+.DS_Store
+# 실제 원고·심사의견·작업 파일은 기밀 자료 — 저장소에 넣지 않는다
+samples/private/
+*.case.json

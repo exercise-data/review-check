@@ -1,0 +1,307 @@
+/* 외부 폰트·CDN 없이 시스템 폰트만 사용 (기밀성: 런타임 외부 요청 0건) */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1d2330;
+  --muted: #6b7280;
+  --border: #dfe3ea;
+  --accent: #2554c7;
+  --error: #b42318;
+
+  /* 판정 색상 — 의미 고정, 화면 전체에서 동일하게 사용 */
+  --verdict-exact: #1f8a4c;
+  --verdict-partial: #d08700;
+  --verdict-mismatch: #c62f2f;
+  --verdict-na: #8a8f98;
+
+  /* 상세 검토 3분할이 깨지지 않는 최소 폭 (좁은 노트북 창 1024px 기준) */
+  --min-app-width: 1024px;
+
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    'Malgun Gothic',
+    'Apple SD Gothic Neo',
+    sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1 {
+  font-size: 1.4rem;
+  margin: 0 0 1rem;
+}
+h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.app {
+  min-width: var(--min-app-width);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+}
+.privacy-badge {
+  font-size: 0.8rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: #e8f3ec;
+  color: #14532d;
+}
+.legend {
+  display: flex;
+  gap: 0.9rem;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: help;
+}
+.swatch {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.app-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.case-header {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.4rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+.case-title {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  max-width: 30rem;
+  min-width: 0;
+}
+.stepper {
+  display: flex;
+  gap: 0.25rem;
+}
+.stepper a {
+  padding: 0.25rem 0.7rem;
+  border-radius: 6px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.stepper a.active {
+  background: var(--accent);
+  color: #fff;
+}
+.case-meta {
+  margin-left: auto;
+  display: flex;
+  gap: 1rem;
+}
+.save-status.saving {
+  color: var(--muted);
+}
+.save-status.saved {
+  color: var(--verdict-exact);
+}
+.save-status.error {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.page {
+  padding: 1.5rem 2rem;
+  max-width: 1100px;
+  width: 100%;
+  overflow: auto;
+}
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn {
+  display: inline-block;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.muted {
+  color: var(--muted);
+}
+.error {
+  color: var(--error);
+}
+.notice {
+  padding: 0.6rem 0.9rem;
+  border-radius: 6px;
+  background: #e8f3ec;
+  color: #14532d;
+}
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.req {
+  color: var(--error);
+}
+
+.empty {
+  padding: 2.5rem;
+  text-align: center;
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+}
+
+.case-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+}
+.case-table th,
+.case-table td {
+  padding: 0.6rem 0.8rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  max-width: 28rem;
+}
+.clickable {
+  cursor: pointer;
+}
+.clickable:hover {
+  background: #f0f4ff;
+}
+
+.form {
+  display: grid;
+  gap: 0.8rem;
+  max-width: 32rem;
+  margin-bottom: 1.5rem;
+}
+.form label {
+  display: grid;
+  gap: 0.25rem;
+}
+.form input {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.8rem;
+}
+.slot {
+  padding: 1rem;
+  border: 2px dashed var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.card {
+  padding: 0.8rem 1rem;
+  margin-bottom: 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.raw-text {
+  white-space: pre-wrap;
+  margin: 0.3rem 0 0;
+}
+
+/* 상세 검토 3분할 — 패널마다 독립 스크롤 */
+.review-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(420px, 2fr) 3fr;
+  grid-template-rows: auto 3fr 2fr;
+  grid-template-areas:
+    'toolbar toolbar'
+    'cards viewer'
+    'search viewer';
+  gap: 1px;
+  background: var(--border);
+}
+.review-toolbar {
+  grid-area: toolbar;
+  padding: 0.4rem 1rem;
+  background: var(--surface);
+}
+.review-cards {
+  grid-area: cards;
+}
+.review-search {
+  grid-area: search;
+}
+.review-viewer {
+  grid-area: viewer;
+}
+.pane {
+  background: var(--surface);
+  padding: 0.8rem 1rem;
+  overflow: auto;
+  min-height: 0;
+}
