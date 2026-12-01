@@ -1,0 +1,156 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`합성 심사의견 3건 → 자동 분리 > 심사자 0 1`] = `
+{
+  "comments": [
+    {
+      "refs": [],
+      "text": "1. The sample size and the selection criteria for participants are not reported in the Methods.",
+    },
+    {
+      "refs": [
+        "Line 245",
+      ],
+      "text": "2. Line 245: the statistical analysis section does not specify which test was used for the main comparison.",
+    },
+    {
+      "refs": [
+        "Table 1",
+        "p. 6",
+      ],
+      "text": "3. Table 1 reports HRmax values that do not match those given in the text (p. 6).",
+    },
+    {
+      "refs": [],
+      "text": "4. The study included only male participants, which limits generalizability.",
+    },
+    {
+      "refs": [],
+      "text": "5. The novelty of this work is limited compared with existing literature.",
+    },
+  ],
+  "mode": "number",
+}
+`;
+
+exports[`합성 심사의견 3건 → 자동 분리 > 심사자 1 1`] = `
+{
+  "comments": [
+    {
+      "refs": [],
+      "text": "Comment 1: The repeated-measures ANOVA is appropriate for this design.",
+    },
+    {
+      "refs": [
+        "Section 2.3",
+      ],
+      "text": "Comment 2: Normality testing is mentioned, but post hoc tests are not described (Section 2.3).",
+    },
+    {
+      "refs": [
+        "Figure 1",
+      ],
+      "text": "Comment 3: Figure 1 lacks error bars.",
+    },
+  ],
+  "mode": "word",
+}
+`;
+
+exports[`합성 심사의견 3건 → 자동 분리 > 심사자 2 1`] = `
+{
+  "comments": [
+    {
+      "refs": [],
+      "text": "- The statistical approach is inappropriate; a mixed model should be used.",
+    },
+    {
+      "refs": [
+        "p. 3",
+        "lines 120-125",
+      ],
+      "text": "- p. 3, lines 120-125: the description of inclusion criteria is vague.",
+    },
+    {
+      "refs": [],
+      "text": "- Blood lactate measurements are not described.",
+    },
+  ],
+  "mode": "bullet",
+}
+`;
+
+exports[`합성 원고 PDF (30쪽, 줄번호) > 위치 표기가 같은 곳으로 해석된다 1`] = `
+{
+  "Figure 1": "8쪽 290행 caption: Figure 1. Heart rate across stages by sex",
+  "Line 245": "7쪽 245행 caption: Table 2. Responses to incremental exercise",
+  "Section 2.3": "4쪽 134행 heading: 2.3 Statistical analysis",
+  "Table 1": "5쪽 186행 caption: Table 1. Participant characteristics (mean +/- SD)",
+  "lines 120-125": "4쪽 120행 body: conducted in accordance with the Declaration of He",
+  "p. 6": "6쪽 null행 body: Page 6",
+}
+`;
+
+exports[`합성 원고 PDF (30쪽, 줄번호) > 쪽·줄번호·절·캡션 요약 1`] = `
+{
+  "captions": [
+    "Table 1. Participant characteristics (mean +/- SD)",
+    "Table 2. Responses to incremental exercise",
+    "Figure 1. Heart rate across stages by sex",
+  ],
+  "firstLineNo": 1,
+  "headings": [
+    "Abstract",
+    "1 Introduction",
+    "2 Methods",
+    "2.1 Participants",
+    "2.2 Procedures",
+    "2.3 Statistical analysis",
+    "3 Results",
+    "4 Discussion",
+    "References",
+  ],
+  "kinds": {
+    "body": 1291,
+    "caption": 3,
+    "heading": 9,
+  },
+  "lastLineNo": 1288,
+  "lineNumbered": true,
+  "lines": 1303,
+  "noTextPages": [],
+  "pageCount": 30,
+}
+`;
+
+exports[`합성 원고 Word > 문단·절·캡션 요약 — PDF 와 같은 절 제목·캡션을 인식 1`] = `
+{
+  "captions": [
+    "Table 1. Participant characteristics (mean +/- SD)",
+    "Table 2. Responses to incremental exercise",
+    "Figure 1. Heart rate across stages by sex",
+  ],
+  "firstLineNo": null,
+  "headings": [
+    "Abstract",
+    "1 Introduction",
+    "2 Methods",
+    "2.1 Participants",
+    "2.2 Procedures",
+    "2.3 Statistical analysis",
+    "3 Results",
+    "4 Discussion",
+    "References",
+  ],
+  "kinds": {
+    "body": 125,
+    "caption": 3,
+    "heading": 9,
+  },
+  "lastLineNo": null,
+  "lineNumbered": false,
+  "lines": 137,
+  "noTextPages": [],
+  "pageCount": null,
+}
+`;

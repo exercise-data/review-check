@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-`PLAN.md` 로드맵 5단계(F1~F9 MVP 기능 전체: 파일 열기, 추출·색인, 지적사항 분리·편집, 상세 검토, 리포트, 저장·불러오기)까지 완료. 다음은 6단계(기밀성 검증·테스트, 공개 논문으로 시험). React 19 + Vite + TypeScript. 이 저장소는 소유권을 기록하지 않는 드라이브(E:)에 있어 git 명령에 `-c safe.directory=E:/0_Vibe_Coding/Dev_review-check`가 필요할 수 있다. 구현은 `PRD.md`의 기술 구성안과 `PLAN.md` 순서를 기준으로 하고, PRD에 적힌 결정(스택, 판정 기준, 데이터 구조, 미결 사항)을 임의로 바꾸지 말 것.
+`PLAN.md` 로드맵 5단계(F1~F9 MVP 기능 전체)까지 완료, 6단계는 기밀성 검증(배포본 CSP 포함)·추출 회귀 테스트까지 완료. 남은 것은 공개 논문으로 시험(논문 선정 필요)과 정적 호스팅 배포 후 재점검. React 19 + Vite + TypeScript. 이 저장소는 소유권을 기록하지 않는 드라이브(E:)에 있어 git 명령에 `-c safe.directory=E:/0_Vibe_Coding/Dev_review-check`가 필요할 수 있다. 구현은 `PRD.md`의 기술 구성안과 `PLAN.md` 순서를 기준으로 하고, PRD에 적힌 결정(스택, 판정 기준, 데이터 구조, 미결 사항)을 임의로 바꾸지 말 것.
 
 ## 명령
 
@@ -15,7 +15,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | `npm run preview` | 빌드 결과 로컬 확인 |
 | `npm run typecheck` / `npm run lint` | 타입 검사 / ESLint |
 | `npm run format` / `npm run format:check` | Prettier |
-| `npm test` / `npm run test:watch` | Vitest (`src/**/*.test.ts`), 단일 파일: `npx vitest run src/state/caseModel.test.ts` |
+| `npm test` / `npm run test:watch` | Vitest (`src/**/*.test.ts`), 단일 파일: `npx vitest run src/state/caseModel.test.ts`. 추출·분리 규칙을 의도적으로 바꿨다면 `npx vitest run -u`로 스냅샷(`__snapshots__`) 갱신 후 차이를 검토 |
 | `npm run check:offline` | `dist/` 기밀성 자동 점검(CSP·외부 리소스). 빌드 후 실행 |
 | `npm run samples` | 합성 샘플 생성 → `samples/generated/` (30쪽 줄번호 원고 PDF·docx, 심사의견 3건). 실제 원고는 `samples/private/`(gitignore)에만 |
 
@@ -33,7 +33,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `src/lib/locate/` — `locationRef.ts`(위치 표기 해석 → 원고 줄, 못 찾으면 사유), `evidence.ts`(선택 구절 → `Evidence`; `lineRange`는 뷰어 하이라이트 보조이며 `evidenceLineIds`가 구절과 맞을 때만 사용).
 - `src/state/reviewRules.ts` — 리포트 누락 기준(`missingForReport`: 부분·다름에 근거·의견 필요, '다름'+원고 내 해당 내용 없음은 검색어가 근거 대체), 필터, 같은 위치 다른 심사자 연결.
 - `src/features/review/` — 상세 검토. 원고 뷰어는 추출 텍스트를 그린다(PDF 원본 렌더링 아님). 검색을 실행하면 현재 지적사항의 `searchTerms`에 자동 기록된다.
-- `src/test-utils/minipdf.ts` — 테스트·샘플용 최소 PDF 생성기. `pdf.integration.test.ts`가 PDF.js legacy 빌드로 실제 추출을 검증한다.
+- `src/test-utils/minipdf.ts` — 테스트·샘플용 최소 PDF 생성기. `pdfNode.ts`는 Node(테스트)에서 PDF.js legacy 빌드로 추출해 브라우저와 같은 `assemblePdf`를 거친다. `sampleDocs.ts`는 합성 원고·심사의견의 단일 소스(`npm run samples`와 `samples.regression.test.ts`가 공유).
+- 배포본 점검: `npm run build` → `npx vite preview`(CSP 적용 상태)로 네트워크 탭·콘솔(CSP 위반)을 확인한다. 개발 서버는 CSP가 없어 이 점검을 대신하지 못한다.
 - `src/lib/report/` — `reportModel.ts`(검토 완료 판정만 담는 `buildReport`, 리포트 게이트 `checkGate`, 근거 문안 초안 `draftText`), `i18n.ts`(영문·국문 문구), `reportDocx.ts`(docx 동적 import). 미리보기·Word·인쇄가 같은 모델을 그린다. 초안은 판정·근거·의견을 옮길 뿐 새 판단이나 저자 결정서 처리 방침(미결)을 넣지 않는다. 편집한 문안은 `CaseFile.reportDrafts`.
 - `src/lib/storage/exportLog.ts` — .json 내보내기와 "백업 권장" 판단. 마지막 내보내기 시각은 작업 파일이 아니라 localStorage(내보내자마자 변경됨이 되지 않도록). 삭제는 작업 목록 한 곳에서 처리(작업 화면은 `/?delete=ID`로 이동).
 - `src/lib/translate/translator.ts`·`src/features/shared/Bilingual.tsx` — 지적사항 한국어 병기. **브라우저 내장 번역(Translator API, on-device)만** 쓴다 — 외부 번역 API·서비스 추가 금지(기밀성 불변조건 1). 번역은 참고용 표시일 뿐 작업 파일에 저장하지 않고, 판정·나누기·근거 지정은 원문 기준. 원문이 한국어면 번역하지 않는다.
