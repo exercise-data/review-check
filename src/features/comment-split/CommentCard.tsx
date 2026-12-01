@@ -2,6 +2,7 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import type { Comment, Finding } from '../../types/case';
 import { findingHasContent, previewSplit } from '../../state/commentEdits';
 import { useCase } from '../../state/caseContext';
+import { Bilingual } from '../shared/Bilingual';
 
 const now = () => new Date().toISOString();
 
@@ -100,13 +101,18 @@ export function CommentCard({ comment, finding, selected, onToggleSelect, onDele
           나눌 위치를 클릭하세요 — 그 앞까지가 첫째, 그 뒤가 둘째 지적사항이 됩니다. (Esc: 취소)
         </p>
       )}
-      <p
-        ref={textRef}
-        className="raw-text"
-        onMouseUp={mode === 'split' ? pickSplitPoint : undefined}
-      >
-        {comment.text}
-      </p>
+      <Bilingual
+        text={comment.text}
+        original={
+          <p
+            ref={textRef}
+            className="raw-text original-text"
+            onMouseUp={mode === 'split' ? pickSplitPoint : undefined}
+          >
+            {comment.text}
+          </p>
+        }
+      />
 
       {mode === 'split' && splitAt !== null && (
         <div className="split-preview">

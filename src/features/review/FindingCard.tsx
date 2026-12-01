@@ -5,6 +5,7 @@ import { formatLocation } from '../../lib/locate/evidence';
 import { MISSING_LABEL, missingForReport } from '../../state/reviewRules';
 import { useCase } from '../../state/caseContext';
 import { commentLabel } from './labels';
+import { Bilingual } from '../shared/Bilingual';
 import type { FindingPatch } from '../../state/caseModel';
 
 const now = () => new Date().toISOString();
@@ -20,6 +21,8 @@ interface Props {
   onSearchText: (text: string) => void;
   onGoEvidence: (e: Evidence) => void;
   onSelectComment: (id: string) => void;
+  /** 번호·제목을 누르면 카드를 닫는다 */
+  onCollapse: () => void;
 }
 
 /** 현재 지적사항 — 원문·위치 링크·판정 버튼·근거·의견·검토 완료 (F5·F7) */
@@ -33,6 +36,7 @@ export function FindingCard({
   onSearchText,
   onGoEvidence,
   onSelectComment,
+  onCollapse,
 }: Props) {
   const { dispatch } = useCase();
   const [picked, setPicked] = useState('');
@@ -48,8 +52,17 @@ export function FindingCard({
   return (
     <div className="finding-card">
       <div className="finding-head">
-        <strong className="comment-no">{commentLabel(comment)}</strong>
-        <span className="muted small">심사자 {comment.reviewerNo}</span>
+        <button
+          type="button"
+          className="card-toggle"
+          aria-expanded="true"
+          title="카드 닫기"
+          onClick={onCollapse}
+        >
+          <span aria-hidden="true">▾</span>
+          <strong className="comment-no">{commentLabel(comment)}</strong>
+          <span className="muted small">심사자 {comment.reviewerNo}</span>
+        </button>
         {comment.isOpinion && (
           <span className="badge" title="지적사항 정리 단계에서 의견형(평가성 지적)으로 표시됨">
             의견형
@@ -72,9 +85,14 @@ export function FindingCard({
         )}
       </div>
 
-      <p className="raw-text comment-text" onMouseUp={pickWords}>
-        {comment.text}
-      </p>
+      <Bilingual
+        text={comment.text}
+        original={
+          <p className="raw-text comment-text" onMouseUp={pickWords}>
+            {comment.text}
+          </p>
+        }
+      />
       {picked && (
         <button
           type="button"

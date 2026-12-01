@@ -8,6 +8,7 @@ import { MISSING_LABEL } from '../../state/reviewRules';
 import { VERDICT_META } from '../../lib/verdict';
 import { safeFileName, saveBlob } from '../../lib/download';
 import { ReportPreview } from './ReportPreview';
+import { lastReportLanguage, rememberReportLanguage } from '../../lib/storage/casePrefs';
 
 const now = () => new Date().toISOString();
 const today = () => new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD (로컬 날짜)
@@ -22,7 +23,14 @@ export function ReportPage() {
   const { caseFile, dispatch } = useCase();
   const { settings } = useSettings();
   // 리포트 기본 언어는 PRD 미결 — 설정값이 없으면 매번 고른다
-  const [lang, setLang] = useState<ReportLanguage | null>(settings.defaultReportLanguage);
+  // 이 작업에서 마지막으로 고른 언어를 기억한다(작업별, 이 브라우저에만)
+  const [lang, setLangState] = useState<ReportLanguage | null>(
+    () => lastReportLanguage(caseFile.id) ?? settings.defaultReportLanguage,
+  );
+  const setLang = (l: ReportLanguage) => {
+    setLangState(l);
+    rememberReportLanguage(caseFile.id, l);
+  };
   const [pending, setPending] = useState<ExportKind | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

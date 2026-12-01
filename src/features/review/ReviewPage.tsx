@@ -6,6 +6,7 @@ import { useCase, useSettings } from '../../state/caseContext';
 import { availableVerdicts, VERDICT_META } from '../../lib/verdict';
 import { locate } from '../../lib/locate/locationRef';
 import { evidenceLineIds, makeEvidence } from '../../lib/locate/evidence';
+import { autoLocate } from '../../lib/locate/autoLocate';
 import type { ExtractedLine } from '../../lib/extract/types';
 import {
   DEFAULT_FILTER,
@@ -50,8 +51,11 @@ export function ReviewPage() {
     onlyUnreviewed: params.get('unreviewed') === '1',
   }));
   const [currentId, setCurrentId] = useState<string | null>(() => params.get('comment'));
-  const [nav, setNav] = useState<NavTarget | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // 카드 열림·닫힘. openSeq 는 카드를 열거나 닫을 때마다 바뀌어, 이전 카드에서 한 이동·안내를 무효로 만든다
+  const [collapsed, setCollapsed] = useState(false);
+  const [openSeq, setOpenSeq] = useState(0);
+  const [manualNav, setManualNav] = useState<{ target: NavTarget; open: number } | null>(null);
+  const [manualNotice, setManualNotice] = useState<{ text: string; open: number } | null>(null);
   const [selection, setSelection] = useState<ViewerSelection | null>(null);
   const [search, setSearch] = useState<SearchState>({ query: '', synonyms: true, result: null });
   const searchInput = useRef<HTMLInputElement>(null);
@@ -73,22 +77,50 @@ export function ReviewPage() {
     visible.find((c) => !findingOf.get(c.id)?.reviewed) ??
     visible[0] ??
     null;
-  const currentFinding = current ? findingOf.get(current.id) : undefined;
+  /** 열려 있는 카드 (닫혀 있으면 null — 목록에서 위치만 표시) */
+  const expanded = collapsed ? null : current;
+  const currentFinding = expanded ? findingOf.get(expanded.id) : undefined;
 
-  const go = useCallback((anchor: number, lineIds: readonly number[]) => {
+  const go = (anchor: number, lineIds: readonly number[]) => {
     navSeq.current += 1;
-    setNav({ anchor, lineIds, seq: navSeq.current });
-  }, []);
+    setManualNav({ target: { anchor, lineIds, seq: navSeq.current }, open: openSeq });
+  };
+  const setNotice = (text: string) => setManualNotice({ text, open: openSeq });
 
-  const selectComment = useCallback((id: string) => {
+  const openComment = useCallback((id: string) => {
     setCurrentId(id);
-    setNotice(null);
+    setCollapsed(false);
+    setOpenSeq((n) => n + 1);
   }, []);
+  const collapse = () => {
+    setCollapsed(true);
+    setOpenSeq((n) => n + 1);
+  };
+
+  // ── 카드를 열면 원고의 해당 내용으로: 근거 → 위치 표기 → 지적사항 단어로 추정 ──
+  const auto =
+    expanded && ms.status === 'ready'
+      ? autoLocate(expanded, currentFinding, ms.doc, ms.index)
+      : null;
+  const nav: NavTarget | null =
+    manualNav && manualNav.open === openSeq
+      ? manualNav.target
+      : auto
+        ? { anchor: auto.anchor, lineIds: auto.lineIds, seq: -(openSeq + 1) }
+        : null;
+  const notice =
+    manualNotice && manualNotice.open === openSeq
+      ? manualNotice.text
+      : auto
+        ? `${commentLabel(expanded!)} → ${auto.note}`
+        : expanded && doc
+          ? `${commentLabel(expanded)}: 원고에서 해당 위치를 찾지 못했습니다. 키워드 검색을 이용하세요.`
+          : null;
 
   // ── 위치 이동 (F5) ──
   const locateStatus = new Map<string, string | null>();
-  if (current && doc) {
-    for (const ref of current.locationRefs) {
+  if (expanded && doc) {
+    for (const ref of expanded.locationRefs) {
       const r = locate(ref, doc);
       locateStatus.set(ref, r.ok ? null : r.reason);
     }
@@ -163,7 +195,7 @@ export function ReviewPage() {
   for (const c of doc ? visible : []) {
     const f = findingOf.get(c.id);
     if (!f) continue;
-    const isCurrent = c.id === current?.id;
+    const isCurrent = c.id === expanded?.id;
     const color = f.verdict ? VERDICT_META[f.verdict].cssVar : null;
     for (const e of f.evidence) {
       for (const i of evidenceLineIds(doc!, e) ?? []) {
@@ -198,6 +230,7 @@ export function ReviewPage() {
   // ── 키보드: J/K 이동 · 1~4 판정 · D 검토 완료 · / 검색 ──
   const keyState = useRef({ visible, current, currentFinding, verdicts });
   useEffect(() => {
+    // 판정·검토 완료 단축키는 카드가 열려 있을 때만 (currentFinding 이 열린 카드 기준)
     keyState.current = { visible, current, currentFinding, verdicts };
   });
   useEffect(() => {
@@ -208,7 +241,7 @@ export function ReviewPage() {
       const k = e.key.toLowerCase();
       if (k === 'j' || k === 'k') {
         const next = list[Math.max(0, Math.min(list.length - 1, idx + (k === 'j' ? 1 : -1)))];
-        if (next) selectComment(next.id);
+        if (next) openComment(next.id);
       } else if (/^[1-4]$/.test(k) && f) {
         const v = vs[Number(k) - 1];
         if (v) {
@@ -235,7 +268,7 @@ export function ReviewPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dispatch, selectComment]);
+  }, [dispatch, openComment]);
 
   // 현재 지적사항이 바뀌면 목록에서 보이게
   useEffect(() => {
@@ -344,9 +377,14 @@ export function ReviewPage() {
             {visible.map((c) => {
               const f = findingOf.get(c.id);
               const isCurrent = c.id === current?.id;
+              const isOpen = isCurrent && !collapsed;
               return (
-                <li key={c.id} data-comment-id={c.id} className={isCurrent ? 'current' : ''}>
-                  {isCurrent && f ? (
+                <li
+                  key={c.id}
+                  data-comment-id={c.id}
+                  className={isOpen ? 'current' : isCurrent ? 'focused' : ''}
+                >
+                  {isOpen && f ? (
                     <FindingCard
                       comment={c}
                       finding={f}
@@ -356,14 +394,20 @@ export function ReviewPage() {
                       onLocate={onLocate}
                       onSearchText={(t) => runSearch(t)}
                       onGoEvidence={onGoEvidence}
-                      onSelectComment={selectComment}
+                      onSelectComment={openComment}
+                      onCollapse={collapse}
                     />
                   ) : (
                     <button
                       type="button"
                       className="finding-row"
-                      onClick={() => selectComment(c.id)}
+                      aria-expanded="false"
+                      title="카드 열기"
+                      onClick={() => openComment(c.id)}
                     >
+                      <span className="caret" aria-hidden="true">
+                        ▸
+                      </span>
                       <span
                         className="swatch"
                         style={{
@@ -393,7 +437,7 @@ export function ReviewPage() {
           onSearch={(q) => runSearch(q)}
           onPick={onPickHit}
           disabledReason={ms.status === 'ready' ? null : '원고가 열려 있어야 검색할 수 있습니다.'}
-          recordTarget={current ? commentLabel(current) : null}
+          recordTarget={expanded ? commentLabel(expanded) : null}
         />
       </div>
 
@@ -432,7 +476,9 @@ export function ReviewPage() {
                       disabled={!currentFinding}
                       onClick={addEvidence}
                     >
-                      {current ? `${commentLabel(current)}의 근거로 지정` : '근거로 지정'}
+                      {expanded
+                        ? `${commentLabel(expanded)}의 근거로 지정`
+                        : '카드를 열면 근거로 지정'}
                     </button>
                     <button
                       type="button"

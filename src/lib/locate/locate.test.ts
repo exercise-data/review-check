@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ExtractedDoc, ExtractedLine } from '../extract/types';
 import { locate, parseLocationRef } from './locationRef';
 import { evidenceLineIds, formatLocation, makeEvidence } from './evidence';
+import { autoLocate, keywordsOf } from './autoLocate';
 import { ManuscriptIndex } from '../search/manuscriptIndex';
 import { expandQuery } from '../search/synonyms';
 
@@ -161,5 +162,49 @@ describe('evidenceLineIds', () => {
     expect(evidenceLineIds(DOC, { ...e, lineRange: { first: 5, last: 6 } })).toBeNull();
     expect(evidenceLineIds(DOC, { ...e, lineRange: { first: 50, last: 51 } })).toBeNull();
     expect(evidenceLineIds(DOC, { quote: e.quote })).toBeNull();
+  });
+});
+
+describe('autoLocate — 카드를 열 때 보여 줄 원고 위치', () => {
+  const index = new ManuscriptIndex(DOC);
+  const comment = (text: string, locationRefs: string[] = []) => ({ text, locationRefs });
+
+  it('근거가 있으면 근거 위치', () => {
+    const e = makeEvidence(DOC, 3, 3, 'Mean age was 24 years')!;
+    const r = autoLocate(comment('x', ['Table 1']), { evidence: [e] }, DOC, index);
+    expect(r).toMatchObject({ source: 'evidence', anchor: 3 });
+  });
+
+  it('근거가 없으면 구체적인 위치 표기(줄·표)를 쪽보다 먼저', () => {
+    const r = autoLocate(
+      comment('see p. 3 and Table 1', ['p. 3', 'Table 1']),
+      undefined,
+      DOC,
+      index,
+    );
+    expect(r).toMatchObject({ source: 'ref', anchor: 6, lineIds: [6] });
+  });
+
+  it('위치 표기가 없으면 지적사항 단어로 추정', () => {
+    const r = autoLocate(
+      comment('The authors should explain why a repeated-measures ANOVA was chosen.'),
+      undefined,
+      DOC,
+      index,
+    );
+    expect(r).toMatchObject({ source: 'guess', anchor: 5 });
+    expect(r && r.note).toContain('추정');
+  });
+
+  it('찾을 단어가 없으면 null', () => {
+    expect(autoLocate(comment('Please clarify this.'), undefined, DOC, index)).toBeNull();
+  });
+
+  it('keywordsOf 는 흔한 단어·심사 상투어를 뺀다', () => {
+    expect(keywordsOf('The authors should explain the statistical analysis of lactate.')).toEqual([
+      'statistical',
+      'analysis',
+      'lactate',
+    ]);
   });
 });

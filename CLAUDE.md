@@ -36,6 +36,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `src/test-utils/minipdf.ts` — 테스트·샘플용 최소 PDF 생성기. `pdf.integration.test.ts`가 PDF.js legacy 빌드로 실제 추출을 검증한다.
 - `src/lib/report/` — `reportModel.ts`(검토 완료 판정만 담는 `buildReport`, 리포트 게이트 `checkGate`, 근거 문안 초안 `draftText`), `i18n.ts`(영문·국문 문구), `reportDocx.ts`(docx 동적 import). 미리보기·Word·인쇄가 같은 모델을 그린다. 초안은 판정·근거·의견을 옮길 뿐 새 판단이나 저자 결정서 처리 방침(미결)을 넣지 않는다. 편집한 문안은 `CaseFile.reportDrafts`.
 - `src/lib/storage/exportLog.ts` — .json 내보내기와 "백업 권장" 판단. 마지막 내보내기 시각은 작업 파일이 아니라 localStorage(내보내자마자 변경됨이 되지 않도록). 삭제는 작업 목록 한 곳에서 처리(작업 화면은 `/?delete=ID`로 이동).
+- `src/lib/translate/translator.ts`·`src/features/shared/Bilingual.tsx` — 지적사항 한국어 병기. **브라우저 내장 번역(Translator API, on-device)만** 쓴다 — 외부 번역 API·서비스 추가 금지(기밀성 불변조건 1). 번역은 참고용 표시일 뿐 작업 파일에 저장하지 않고, 판정·나누기·근거 지정은 원문 기준. 원문이 한국어면 번역하지 않는다.
+- `src/lib/locate/autoLocate.ts` — 상세 검토에서 카드를 열 때 원고 위치(근거 → 위치 표기 → 단어 추정). 추정은 "추정"으로 표시하고 `searchTerms`에 기록하지 않는다. 카드는 열림·닫힘 상태가 있고(`ReviewPage`의 `collapsed`·`openSeq`), 수동 이동·안내는 그 카드를 연 동안만 유효하다.
+- `src/lib/storage/casePrefs.ts` — 작업별 화면 편의 설정(마지막 리포트 언어)을 localStorage 에.
 - `src/app/` — HashRouter 라우팅(`/`, `/new`, `/case/:id/{files,comments,review,report}`), 레이아웃.
 - `src/features/<화면>/` — 화면별 컴포넌트.
 - 기밀성 장치: ESLint가 앱 코드의 `fetch`/`XMLHttpRequest`/`WebSocket`/`sendBeacon` 사용을 에러로 막고, 빌드 시 CSP(`connect-src 'self' blob:`)가 주입된다. 라이브러리가 외부 리소스를 요구하면 번들/`public/`에 포함시켜 해결할 것(CSP 완화 금지).

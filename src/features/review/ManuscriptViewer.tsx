@@ -50,12 +50,15 @@ export const ManuscriptViewer = memo(function ManuscriptViewer({
   const box = useRef<HTMLDivElement>(null);
   const navSet = new Set(nav?.lineIds ?? []);
 
+  // 이동 대상(anchor)이나 이동 요청 번호(seq)가 바뀔 때만 스크롤 — nav 객체는 렌더마다 새로 만들어질 수 있다
+  const anchor = nav?.anchor;
+  const seq = nav?.seq;
   useEffect(() => {
-    if (!nav) return;
+    if (anchor === undefined) return;
     box.current
-      ?.querySelector(`[data-line-id="${nav.anchor}"]`)
+      ?.querySelector(`[data-line-id="${anchor}"]`)
       ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [nav]);
+  }, [anchor, seq]);
 
   const handleMouseUp = () => {
     const sel = window.getSelection();

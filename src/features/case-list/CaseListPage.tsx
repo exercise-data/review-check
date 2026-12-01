@@ -12,6 +12,7 @@ import {
 } from '../../lib/storage/db';
 import { parseCaseFile } from '../../lib/storage/caseFile';
 import { exportCaseFile, forgetExport } from '../../lib/storage/exportLog';
+import { forgetCasePrefs } from '../../lib/storage/casePrefs';
 import { asImportedCopy, summarize } from '../../state/caseModel';
 
 const UNDO_MS = 15_000;
@@ -101,6 +102,7 @@ export function CaseListPage() {
     undoTimer.current = window.setTimeout(() => {
       setDeleted(null);
       forgetExport(s.id);
+      forgetCasePrefs(s.id);
     }, UNDO_MS);
   }
 
