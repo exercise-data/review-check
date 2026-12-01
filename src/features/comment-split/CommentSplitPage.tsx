@@ -5,6 +5,19 @@ import { useCase } from '../../state/caseContext';
 export function CommentSplitPage() {
   const { caseFile } = useCase();
 
+  if (caseFile.comments.length === 0 && caseFile.reviews.length > 0) {
+    // 3단계에서 자동 분리 결과로 대체된다
+    return (
+      <section className="page">
+        <h1>지적사항 정리</h1>
+        <div className="empty">
+          <p>심사의견 {caseFile.reviews.length}건이 열려 있습니다.</p>
+          <p className="muted">지적사항 자동 분리는 다음 개발 단계(3단계)에서 연결됩니다.</p>
+        </div>
+      </section>
+    );
+  }
+
   if (caseFile.comments.length === 0) {
     return (
       <section className="page">

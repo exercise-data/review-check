@@ -70,9 +70,13 @@ export interface Comment {
 
 /** 원고 내 위치. 절·줄은 인식된 경우에만 채운다 */
 export interface ManuscriptLocation {
-  page: number;
+  /** PDF 쪽. Word 원고는 쪽 개념이 없어 null (대신 paragraph) */
+  page: number | null;
   section?: string;
+  /** 줄번호 원고의 인쇄된 줄번호 */
   line?: number;
+  /** Word 원고의 문단 순번(1부터) */
+  paragraph?: number;
 }
 
 /** 근거 = 원고 원문 구절 + 위치 */

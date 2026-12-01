@@ -5,6 +5,8 @@ import {
   type Finding,
   type HistoryEntry,
   type Manuscript,
+  type Review,
+  type ReviewerNo,
   type TrackedField,
 } from '../types/case';
 import { newId } from '../lib/ids';
@@ -133,6 +135,55 @@ export function setCommentOpinion(
     after: isOpinion,
   };
   return { ...c, comments, history: [...c.history, entry], updatedAt: at };
+}
+
+export interface ManuscriptFileInfo {
+  fileName: string;
+  fileType: 'pdf' | 'docx';
+  pageCount: number | null;
+}
+
+/** 원고 파일 연결(교체 포함). 추출 결과 자체는 IndexedDB documents 저장소에 따로 둔다 */
+export function setManuscriptFile(c: CaseFile, info: ManuscriptFileInfo, at: string): CaseFile {
+  return { ...c, manuscript: { ...c.manuscript, ...info }, updatedAt: at };
+}
+
+export interface ReviewFileInfo {
+  fileName: string;
+  pageCount: number | null;
+  sourceText: string;
+}
+
+/**
+ * 심사자 슬롯에 심사의견 파일 연결. 같은 심사자 번호가 이미 있으면 ID 를 유지한 채 교체한다.
+ * 이미 지적사항이 분리된 심사의견은 span 이 원문을 가리키므로 교체하지 않는다(호출 측에서 막음).
+ */
+export function setReviewFile(
+  c: CaseFile,
+  reviewerNo: ReviewerNo,
+  info: ReviewFileInfo,
+  at: string,
+): CaseFile {
+  if (c.comments.some((x) => x.reviewerNo === reviewerNo)) return c;
+  const existing = c.reviews.find((r) => r.reviewerNo === reviewerNo);
+  const review: Review = {
+    id: existing?.id ?? newId('rev'),
+    reviewerNo,
+    fileName: info.fileName,
+    pageCount: info.pageCount,
+    sourceText: info.sourceText,
+  };
+  const reviews = [...c.reviews.filter((r) => r.reviewerNo !== reviewerNo), review].sort(
+    (a, b) => a.reviewerNo - b.reviewerNo,
+  );
+  return { ...c, reviews, updatedAt: at };
+}
+
+/** 지적사항이 분리되기 전의 심사의견만 비울 수 있다 */
+export function removeReviewFile(c: CaseFile, reviewerNo: ReviewerNo, at: string): CaseFile {
+  if (c.comments.some((x) => x.reviewerNo === reviewerNo)) return c;
+  if (!c.reviews.some((r) => r.reviewerNo === reviewerNo)) return c;
+  return { ...c, reviews: c.reviews.filter((r) => r.reviewerNo !== reviewerNo), updatedAt: at };
 }
 
 export function updateManuscript(
