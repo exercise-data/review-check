@@ -26,6 +26,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `src/state/CaseProvider.tsx` — 열린 작업 1건 + IndexedDB debounce 자동 저장. `caseContext.ts`의 `useCase()`/`useSettings()`로 접근.
 - `src/lib/storage/` — `db.ts`(idb: `cases`·`summaries`·`settings` 스토어), `caseFile.ts`(.json 직렬화·검증·마이그레이션 자리).
 - `src/lib/extract/` — 텍스트 추출. `assemble.ts`·`layout.ts`·`lineNumbers.ts`·`structure.ts`는 PDF.js에 의존하지 않는 순수 함수(줄 묶기, 문단 간격, 줄번호 인식, 절 제목·캡션 판별)이고, `pdf.ts`(PDF.js, 워커는 번들 내 `?url`)·`docx.ts`(mammoth)는 동적 import로 불러온다. 결과는 공통 포맷 `ExtractedDoc`(줄 단위: 쪽·줄번호·절·종류·좌표).
+- **추출 규칙 버전** `EXTRACTOR_VERSION`(`lib/extract/index.ts`): 추출 결과 텍스트나 줄 구성이 달라지는 규칙(추출·줄 묶기·절 제목 판별 등)을 바꾸면 올릴 것. 올리면 기존 작업의 **원고만** 저장된 원본 Blob으로 자동 재추출된다(`lib/storage/reextract.ts`, 상세 검토·파일 열기에서). 심사의견은 `sourceText`에 지적사항 span이 묶여 있어 재추출하지 않는다. 작업 파일(판정·근거·이력)은 건드리지 않고, 근거 하이라이트는 `lineRange`가 안 맞으면 근거 구절로 새 위치를 찾는다(`evidenceLineIds`).
 - 심사의견 원문은 `toSourceText()`로 `Review.sourceText`가 되며(문단 간격 = 빈 줄), 지적사항 span은 이 문자열 기준이다. 원본 파일 Blob과 `ExtractedDoc`은 IndexedDB `documents` 저장소(작업 파일 .json에는 미포함).
 - `src/lib/split/` — `splitComments.ts`(심사의견 원문 → 지적사항 span, 순수 함수; 제외된 원문 계산 `uncoveredSpans`), `locationRefs.ts`(위치 표기 원문 추출 — 해석·이동은 F5).
 - `src/state/commentEdits.ts` — 자동 분리·다시 분리·합치기·나누기·삭제/되돌리기·제외 원문 추가. 불변조건: `Comment.text === commentText(sourceText, spans)`, 지적사항당 Finding 1개, 판정 기록 있는 Finding 은 구조 편집으로 잃지 않음(합치기 차단·나누기는 앞부분이 승계), 구조 편집도 `history`에 기록(target `comment`/`review`). `Review.splitAt`이 있으면 자동 분리를 다시 돌리지 않는다.

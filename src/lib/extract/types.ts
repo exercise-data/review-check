@@ -51,6 +51,11 @@ export interface ExtractedDoc {
   lineNumbered: boolean;
   /** 추출에 걸린 시간(ms) — 성능 목표(30쪽+3건 10초) 확인용 */
   elapsedMs: number;
+  /**
+   * 이 결과를 만든 추출 규칙 버전(`EXTRACTOR_VERSION`). 없으면 버전을 붙이기 전(1)에 만든 결과.
+   * 저장된 원고 추출이 현재 규칙보다 오래되었으면 원본 파일로 다시 추출한다(`reextract.ts`).
+   */
+  extractorVersion?: number;
 }
 
 export interface ExtractProgress {

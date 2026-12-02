@@ -13,6 +13,7 @@ import { CaseContext } from '../../state/caseContext';
 import { checkFile, describeExtractError, extractFile } from '../../lib/extract';
 import { toSourceText } from '../../lib/extract/assemble';
 import { ManuscriptIndex } from '../../lib/search/manuscriptIndex';
+import { loadManuscriptFresh, needsReextract } from '../../lib/storage/reextract';
 import { FileSlot, type SlotState } from './FileSlot';
 
 /** 원고 30쪽 + 심사의견 3건 열기·색인 목표 시간 (PRD 성능 요구사항) */
@@ -67,6 +68,19 @@ export function FileOpenPage() {
           };
         }
         setSlots(next);
+        // 원고가 오래된 추출 규칙으로 만든 것이면 다시 추출(상세 검토와 같은 경로·같은 결과)
+        const ms = docs.find((d) => d.slot === 'manuscript');
+        if (ms && needsReextract(ms.extracted)) {
+          return loadManuscriptFresh(existingId).then((r) => {
+            if (!alive || !r?.reextracted) return;
+            setSlots((prev) => {
+              const cur = prev.manuscript;
+              return cur.status === 'ready' && cur.fileName === ms.fileName
+                ? { ...prev, manuscript: { ...cur, doc: r.doc } }
+                : prev;
+            });
+          });
+        }
       })
       .catch(() => setError('저장된 파일 정보를 읽지 못했습니다.'));
     return () => {

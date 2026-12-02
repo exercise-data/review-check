@@ -919,6 +919,18 @@ kbd {
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
+/* 원고를 다시 추출했다는 안내 — 닫을 때까지 뷰어 위에 */
+.viewer-note {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.8rem;
+  border-bottom: 1px solid var(--border);
+  background: #eef6ee;
+}
+.viewer-note > span {
+  flex: 1;
+}
 .viewer-bar > .truncate {
   flex: 1;
   min-width: 0;

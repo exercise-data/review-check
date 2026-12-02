@@ -42,6 +42,7 @@ export function ReviewPage() {
   const { settings } = useSettings();
   const ms = useManuscript(caseFile.id, caseFile.manuscript.fileName);
   const doc = ms.status === 'ready' ? ms.doc : null;
+  const [reextractDismissed, setReextractDismissed] = useState(false);
   const verdicts = availableVerdicts(settings.enableNotApplicable);
 
   // 리포트의 누락 경고에서 넘어오면 해당 지적사항(?comment=) 또는 검토 미완료(?unreviewed=1)로 연다
@@ -470,34 +471,54 @@ export function ReviewPage() {
             marks={marks}
             onSelect={setSelection}
             header={
-              <div className="viewer-bar">
-                <span className="small truncate">
-                  <b>{caseFile.manuscript.fileName}</b>
-                  {notice && <span className="muted"> · {notice}</span>}
-                </span>
-                {selection && (
-                  <span className="selection-actions">
-                    <span className="small truncate quote-preview">“{selection.quote.trim()}”</span>
-                    <button
-                      type="button"
-                      className="btn small primary"
-                      disabled={!currentFinding}
-                      onClick={addEvidence}
-                    >
-                      {expanded
-                        ? `${commentLabel(expanded)}의 근거로 지정`
-                        : '카드를 열면 근거로 지정'}
-                    </button>
+              <>
+                {ms.status === 'ready' && ms.reextracted && !reextractDismissed && (
+                  <div className="viewer-note small" role="status">
+                    <span>
+                      추출 규칙이 개선되어 저장된 원고 파일로 다시 읽었습니다(이 브라우저 안에서).
+                      판정·근거 기록은 그대로이며, 근거 하이라이트는 근거 구절로 새 위치를 찾아
+                      표시합니다.
+                    </span>
                     <button
                       type="button"
                       className="btn small"
-                      onClick={() => runSearch(selection.quote)}
+                      onClick={() => setReextractDismissed(true)}
                     >
-                      이 구절로 검색
+                      닫기
                     </button>
-                  </span>
+                  </div>
                 )}
-              </div>
+                <div className="viewer-bar">
+                  <span className="small truncate">
+                    <b>{caseFile.manuscript.fileName}</b>
+                    {notice && <span className="muted"> · {notice}</span>}
+                  </span>
+                  {selection && (
+                    <span className="selection-actions">
+                      <span className="small truncate quote-preview">
+                        “{selection.quote.trim()}”
+                      </span>
+                      <button
+                        type="button"
+                        className="btn small primary"
+                        disabled={!currentFinding}
+                        onClick={addEvidence}
+                      >
+                        {expanded
+                          ? `${commentLabel(expanded)}의 근거로 지정`
+                          : '카드를 열면 근거로 지정'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn small"
+                        onClick={() => runSearch(selection.quote)}
+                      >
+                        이 구절로 검색
+                      </button>
+                    </span>
+                  )}
+                </div>
+              </>
             }
           />
         )}

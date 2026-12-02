@@ -35,6 +35,14 @@ export function checkFile(file: File, slot: SlotKind): FileCheck {
 }
 
 /**
+ * 추출 규칙 버전. 추출·줄 묶기·절 제목 판별처럼 **결과 텍스트나 줄 구성이 달라지는** 규칙을 바꾸면 올린다.
+ * 올리면 기존 작업의 원고가 저장된 원본 파일로 자동 재추출된다(`lib/storage/reextract.ts`).
+ * - 1: 버전 도입 전
+ * - 2: Word 줄바꿈 보존, Title Case 소제목, 대각선 워터마크 제외 (2026-12-02)
+ */
+export const EXTRACTOR_VERSION = 2;
+
+/**
  * 파일 → 공통 추출 포맷. 라이브러리는 필요할 때만 불러온다(첫 화면 로딩을 가볍게).
  * 동적 import 도 번들 안의 같은 출처 파일이므로 외부 요청이 아니다.
  */
@@ -46,13 +54,13 @@ export async function extractFile(
   const data = await file.arrayBuffer();
   if (type === 'pdf') {
     const { extractPdf } = await import('./pdf');
-    return extractPdf(data, onProgress);
+    return { ...(await extractPdf(data, onProgress)), extractorVersion: EXTRACTOR_VERSION };
   }
   onProgress?.({ done: 0, total: 1, unit: '단계' });
   const { extractDocx } = await import('./docx');
   const doc = await extractDocx(data);
   onProgress?.({ done: 1, total: 1, unit: '단계' });
-  return doc;
+  return { ...doc, extractorVersion: EXTRACTOR_VERSION };
 }
 
 /** PDF.js 오류를 편집위원이 이해할 수 있는 문장으로 */

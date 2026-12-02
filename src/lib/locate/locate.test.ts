@@ -156,12 +156,47 @@ describe('동의어 확장 검색', () => {
 });
 
 describe('evidenceLineIds', () => {
-  it('저장된 줄 범위가 지금 원고의 구절과 맞을 때만 쓴다', () => {
+  it('저장된 줄 범위가 지금 원고의 구절과 맞으면 그대로 쓴다', () => {
     const e = makeEvidence(DOC, 2, 3, 'Twenty healthy male participants volunteered. Mean age')!;
     expect(evidenceLineIds(DOC, e)).toEqual([2, 3]);
-    expect(evidenceLineIds(DOC, { ...e, lineRange: { first: 5, last: 6 } })).toBeNull();
-    expect(evidenceLineIds(DOC, { ...e, lineRange: { first: 50, last: 51 } })).toBeNull();
-    expect(evidenceLineIds(DOC, { quote: e.quote })).toBeNull();
+  });
+
+  it('줄 범위가 맞지 않거나 없으면(재추출로 줄 구성이 바뀜) 구절로 새 위치를 찾는다', () => {
+    const e = makeEvidence(DOC, 2, 3, 'Twenty healthy male participants volunteered. Mean age')!;
+    expect(evidenceLineIds(DOC, { ...e, lineRange: { first: 5, last: 6 } })).toEqual([2, 3]);
+    expect(evidenceLineIds(DOC, { ...e, lineRange: { first: 50, last: 51 } })).toEqual([2, 3]);
+    expect(evidenceLineIds(DOC, { quote: e.quote })).toEqual([2, 3]);
+  });
+
+  it('줄이 하나 끼어들어 ID 가 밀린 원고에서도 구절 위치를 찾는다', () => {
+    const shifted = {
+      lines: [line(0, 1, null, 'In review'), ...DOC.lines.map((l) => ({ ...l, id: l.id + 1 }))],
+    };
+    const e = makeEvidence(DOC, 5, 5, 'repeated-measures ANOVA was used')!;
+    expect(evidenceLineIds(shifted, e)).toEqual([6]);
+  });
+
+  it('구절이 원고에 없거나 너무 짧으면 null', () => {
+    expect(evidenceLineIds(DOC, { quote: 'not in this manuscript at all' })).toBeNull();
+    expect(evidenceLineIds(DOC, { quote: 'Mean' })).toBeNull();
+  });
+
+  it('같은 구절이 여러 곳이면 원래 위치에 가장 가까운 곳', () => {
+    const twice = {
+      lines: [
+        line(0, 1, null, 'The sample size was small.'),
+        line(1, 1, null, 'Other text here.'),
+        line(2, 2, null, 'Other text here.'),
+        line(3, 2, null, 'The sample size was small.'),
+      ],
+    };
+    expect(
+      evidenceLineIds(twice, { quote: 'sample size was small', lineRange: { first: 4, last: 4 } }),
+    ).toEqual([3]);
+    expect(
+      evidenceLineIds(twice, { quote: 'sample size was small', lineRange: { first: 9, last: 9 } }),
+    ).toEqual([3]);
+    expect(evidenceLineIds(twice, { quote: 'sample size was small' })).toEqual([0]);
   });
 });
 
@@ -183,9 +218,14 @@ describe('evidenceRanges — 줄 안에서 구절이 차지하는 범위', () =>
     expect(t.slice(r.get(5)!.start, r.get(5)!.end)).toBe('repeated-measures ANOVA');
   });
 
-  it('줄 범위가 맞지 않으면 null(뷰어는 줄 단위로 표시)', () => {
+  it('줄 범위가 어긋나도 구절로 찾은 위치에서 범위를 계산한다', () => {
     const e = makeEvidence(DOC, 5, 5, 'repeated-measures ANOVA')!;
-    expect(evidenceRanges(DOC, { ...e, lineRange: { first: 2, last: 3 } })).toBeNull();
+    const r = evidenceRanges(DOC, { ...e, lineRange: { first: 2, last: 3 } })!;
+    expect([...r.keys()]).toEqual([5]);
+  });
+
+  it('구절을 못 찾으면 null(뷰어는 표시하지 않음)', () => {
+    expect(evidenceRanges(DOC, { quote: 'not in this manuscript at all' })).toBeNull();
   });
 });
 

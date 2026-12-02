@@ -1,26 +1,40 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ExtractedDoc } from '../../lib/extract/types';
-import { loadDocument } from '../../lib/storage/db';
+import { loadManuscriptFresh } from '../../lib/storage/reextract';
 import { ManuscriptIndex } from '../../lib/search/manuscriptIndex';
 
 export type ManuscriptState =
   | { status: 'loading' }
   | { status: 'missing' }
-  | { status: 'ready'; doc: ExtractedDoc; index: ManuscriptIndex };
+  | {
+      status: 'ready';
+      doc: ExtractedDoc;
+      index: ManuscriptIndex;
+      /** 추출 규칙이 바뀌어 이번에 원본 파일로 다시 추출했으면 true — 화면 안내용 */
+      reextracted: boolean;
+    };
 
 /**
  * IndexedDB 에 저장된 원고 추출 결과를 읽고 검색 색인을 메모리에 만든다.
+ * 오래된 추출 규칙으로 만든 결과면 저장된 원본 파일로 다시 추출한다(이 브라우저 안에서).
  * 다른 컴퓨터에서 불러온 작업처럼 원고가 없으면 'missing' — 파일 열기에서 다시 열어야 한다.
  */
 export function useManuscript(caseId: string, fileName: string | null): ManuscriptState {
   const key = `${caseId}\n${fileName ?? ''}`;
-  const [loaded, setLoaded] = useState<{ key: string; doc: ExtractedDoc | null } | null>(null);
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    doc: ExtractedDoc | null;
+    reextracted: boolean;
+  } | null>(null);
 
   useEffect(() => {
     let alive = true;
-    loadDocument(caseId, 'manuscript')
-      .then((d) => alive && setLoaded({ key, doc: d?.extracted ?? null }))
-      .catch(() => alive && setLoaded({ key, doc: null }));
+    loadManuscriptFresh(caseId)
+      .then(
+        (r) =>
+          alive && setLoaded({ key, doc: r?.doc ?? null, reextracted: r?.reextracted ?? false }),
+      )
+      .catch(() => alive && setLoaded({ key, doc: null, reextracted: false }));
     return () => {
       alive = false;
     };
@@ -31,5 +45,5 @@ export function useManuscript(caseId: string, fileName: string | null): Manuscri
 
   if (doc === undefined) return { status: 'loading' };
   if (doc === null || !index) return { status: 'missing' };
-  return { status: 'ready', doc, index };
+  return { status: 'ready', doc, index, reextracted: loaded?.reextracted ?? false };
 }

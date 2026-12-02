@@ -34,20 +34,70 @@ export function formatLocation(loc: ManuscriptLocation): string {
 const squash = (s: string) => s.replace(/\s+/g, '').toLowerCase();
 
 /**
- * 근거가 가리키는 원고 줄 ID. 저장된 lineRange 가 지금 원고의 그 줄들에 실제로 구절을 담고 있을 때만
- * 믿는다(원고 파일을 다시 열어 줄이 달라졌으면 null — 하이라이트하지 않는다).
+ * 근거가 가리키는 원고 줄 ID.
+ * 1) 저장된 lineRange 가 지금 원고의 그 줄들에 실제로 구절을 담고 있으면 그대로 쓴다.
+ * 2) 아니면(원고를 다시 열었거나 추출 규칙이 바뀌어 줄 구성이 달라짐) 근거 구절로 원고 전체에서 찾는다 —
+ *    근거의 기준은 구절이고 lineRange 는 보조 정보이기 때문. 여러 곳이면 원래 위치에 가장 가까운 곳.
+ * 3) 구절도 못 찾으면 null(하이라이트하지 않음). 작업 파일의 근거 기록은 바꾸지 않는다.
  */
 export function evidenceLineIds(
   doc: Pick<ExtractedDoc, 'lines'>,
   e: Pick<Evidence, 'quote' | 'lineRange'>,
 ): number[] | null {
   const r = e.lineRange;
-  if (!r || r.first < 0 || r.last >= doc.lines.length || r.first > r.last) return null;
+  if (r && r.first >= 0 && r.last < doc.lines.length && r.first <= r.last) {
+    const ids: number[] = [];
+    for (let i = r.first; i <= r.last; i++) ids.push(i);
+    const text = squash(ids.map((i) => doc.lines[i]!.text).join(' '));
+    // 줄 끝 하이픈 등으로 완전히 같지 않을 수 있어 앞부분으로 확인
+    if (text.includes(squash(e.quote).slice(0, 30))) return ids;
+  }
+  return findQuoteLines(doc, e.quote, r?.first ?? 0);
+}
+
+interface FlatText {
+  /** 공백을 뺀 소문자 원고 전체 */
+  flat: string;
+  /** flat 의 글자마다 원고 줄 ID */
+  lineOf: Int32Array;
+}
+
+/** 원고별로 한 번만 만든다(뷰어가 렌더마다 근거 여러 건을 찾으므로) */
+const flatCache = new WeakMap<readonly unknown[], FlatText>();
+
+function flatText(lines: ExtractedDoc['lines']): FlatText {
+  const hit = flatCache.get(lines);
+  if (hit) return hit;
+  let flat = '';
   const ids: number[] = [];
-  for (let i = r.first; i <= r.last; i++) ids.push(i);
-  const text = squash(ids.map((i) => doc.lines[i]!.text).join(' '));
-  // 줄 끝 하이픈 등으로 완전히 같지 않을 수 있어 앞부분으로 확인
-  return text.includes(squash(e.quote).slice(0, 30)) ? ids : null;
+  for (const l of lines) {
+    const s = squash(l.text);
+    flat += s;
+    for (let k = 0; k < s.length; k++) ids.push(l.id);
+  }
+  const out = { flat, lineOf: Int32Array.from(ids) };
+  flatCache.set(lines, out);
+  return out;
+}
+
+function findQuoteLines(
+  doc: Pick<ExtractedDoc, 'lines'>,
+  quote: string,
+  near: number,
+): number[] | null {
+  const q = squash(quote);
+  if (q.length < 8) return null; // 너무 짧은 구절은 엉뚱한 곳과 맞을 수 있다
+  const { flat, lineOf } = flatText(doc.lines);
+  let best: number | null = null;
+  for (let at = flat.indexOf(q); at >= 0; at = flat.indexOf(q, at + 1)) {
+    if (best === null || Math.abs(lineOf[at]! - near) < Math.abs(lineOf[best]! - near)) best = at;
+  }
+  if (best === null) return null;
+  const first = lineOf[best]!;
+  const last = lineOf[best + q.length - 1]!;
+  const ids: number[] = [];
+  for (let i = first; i <= last; i++) ids.push(i);
+  return ids;
 }
 
 /** 줄 안 글자 범위 [start, end) */
