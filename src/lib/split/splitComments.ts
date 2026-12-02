@@ -1,4 +1,5 @@
 import type { TextSpan } from '../../types/case';
+import { classifyLine } from '../extract/structure';
 
 /**
  * 심사의견 원문(Review.sourceText)을 지적사항 구간(span)으로 나눈다 — F3 자동 분리.
@@ -59,6 +60,9 @@ const SIGNOFF_RE =
 const isHeaderLine = (t: string) => HEADER_LINE_RES.some((re) => re.test(t));
 const isHeading = (t: string) =>
   t.length <= 60 && (HEADING_RE.test(t) || isHeaderLine(t) || (t.length <= 40 && t.endsWith(':')));
+
+/** 문단 머리의 소제목 — 위 규칙 + 원고와 같은 Title Case 소제목 규칙("Evaluation of Methods, Results, and Data Interpretation") */
+const isParagraphHeading = (t: string) => isHeading(t) || classifyLine(t) === 'heading';
 
 interface Line {
   start: number;
@@ -160,10 +164,13 @@ function splitByParagraphs(lines: Line[]): SplitResult {
   let para: Line[] = [];
   let ended = false;
   const flush = () => {
+    // 문단 첫 줄이 소제목("General Assessment: ...", "Concluding Remarks")이고 아래에 내용이 이어지면
+    // 소제목 줄은 지적사항에서 빼고 '제외된 원문'으로 남긴다
+    while (para.length > 1 && isParagraphHeading(para[0]!.text)) para = para.slice(1);
     if (para.length === 0) return;
     const first = para[0]!;
     const last = para[para.length - 1]!;
-    const allHeader = para.every((l) => isHeading(l.text));
+    const allHeader = para.every((l) => isParagraphHeading(l.text));
     if (SIGNOFF_RE.test(first.text)) ended = true;
     if (!allHeader && !ended) spans.push({ start: first.textStart, end: last.textEnd });
     para = [];

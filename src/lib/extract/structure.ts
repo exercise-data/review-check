@@ -37,7 +37,29 @@ const KNOWN_HEADINGS = new Set(
 /** "2.1 Participants", "2.1. Participants", "3 Results", "II. METHODS" */
 const NUMBERED_HEADING = /^((?:\d+\.)*\d+\.?|[IVX]+\.)\s+[A-Z][A-Za-z].{0,80}$/;
 
-export function classifyLine(text: string): LineKind {
+/** Title Case 소제목에서 소문자로 둘 수 있는 짧은 단어 */
+const MINOR_WORDS = new Set(
+  'a an and as at by for from in into of on or the to vs versus via with within'.split(' '),
+);
+
+/**
+ * 번호 없는 Title Case 소제목 — "Study Design", "Statistical Analysis", "Body-Composition Assessment".
+ * 2~10단어, 글자·하이픈·슬래시·&·쉼표만(숫자·괄호·기호가 있으면 표 칸일 가능성이 커 제외),
+ * 짧은 연결어를 빼면 모든 단어가 대문자로 시작. "Red blood cell count" 같은 표 칸은 소문자 단어로 걸러진다.
+ */
+function isTitleCaseHeading(t: string): boolean {
+  const s = t.replace(/:$/, '');
+  if (s.length > 70 || !/^[A-Z][A-Za-z'’\-/&, ]+$/.test(s)) return false;
+  const words = s.split(/\s+/).filter(Boolean);
+  if (words.length < 2 || words.length > 10) return false;
+  return words.every((w, i) => /^[A-Z]/.test(w) || (i > 0 && MINOR_WORDS.has(w)));
+}
+
+/**
+ * @param titleCase 번호 없는 Title Case 소제목도 제목으로 볼지. 참고문헌 절에서는 저널명 줄을
+ *   소제목으로 오인하지 않도록 끈다.
+ */
+export function classifyLine(text: string, titleCase = true): LineKind {
   const t = text.trim();
   if (CAPTION.test(t)) return 'caption';
   const bare = t.replace(/[.:]$/, '').toLowerCase();
@@ -46,7 +68,15 @@ export function classifyLine(text: string): LineKind {
     // "1 patient was excluded" 같은 본문 시작을 제목으로 오인하지 않도록: 숫자 뒤 첫 단어가 대문자로 시작
     return 'heading';
   }
+  if (titleCase && isTitleCaseHeading(t)) return 'heading';
   return 'body';
+}
+
+/** 이 절 안에서는 Title Case 소제목 규칙을 쓰지 않는다(참고문헌의 저널명·책 제목 줄) */
+export function allowsTitleCaseHeadings(section: string | null): boolean {
+  return !/^(?:\d+\.?\s*)?(?:references|bibliography|literature cited)$/i.test(
+    section?.trim() ?? '',
+  );
 }
 
 function wordCount(s: string): number {

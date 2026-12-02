@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ExtractedDoc } from './types';
-import mammoth from 'mammoth';
 import { assembleDocx, toSourceText } from './assemble';
+import { docxRawText } from './docx';
 import { extractPdfInNode } from '../../test-utils/pdfNode';
 import {
   sampleManuscriptDocx,
@@ -72,9 +72,7 @@ describe('합성 원고 PDF (30쪽, 줄번호)', async () => {
 
 describe('합성 원고 Word', async () => {
   // 브라우저 경로(docx.ts)는 { arrayBuffer } 로 읽는다 — Node 의 mammoth 는 { buffer } 를 받으므로 여기서만 다르다
-  const { value } = await mammoth.extractRawText({
-    buffer: Buffer.from(await sampleManuscriptDocx()),
-  });
+  const value = await docxRawText({ buffer: Buffer.from(await sampleManuscriptDocx()) });
   const doc = assembleDocx(value);
 
   it('문단·절·캡션 요약 — PDF 와 같은 절 제목·캡션을 인식', async () => {

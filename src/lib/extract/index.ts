@@ -20,11 +20,9 @@ export function checkFile(file: File, slot: SlotKind): FileCheck {
       error: '예전 Word 형식(.doc)은 읽을 수 없습니다. Word에서 .docx 또는 PDF로 저장한 뒤 여세요.',
     };
   }
-  if (slot === 'review' && !isPdf) {
-    return { ok: false, error: '심사의견은 PDF 파일만 열 수 있습니다.' };
-  }
-  if (slot === 'manuscript' && !isPdf && !isDocx) {
-    return { ok: false, error: '원고는 PDF 또는 Word(.docx) 파일만 열 수 있습니다.' };
+  if (!isPdf && !isDocx) {
+    const what = slot === 'manuscript' ? '원고' : '심사의견';
+    return { ok: false, error: `${what}는 PDF 또는 Word(.docx) 파일만 열 수 있습니다.` };
   }
   if (file.size === 0) return { ok: false, error: '빈 파일입니다.' };
   if (file.size > MAX_FILE_BYTES) {

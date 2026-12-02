@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { groupIntoLines, joinItems, paragraphGaps, type TextItemLite } from './layout';
 import { marginNumber, recognizePageLineNumbers } from './lineNumbers';
-import { captionLabel, classifyLine } from './structure';
+import { allowsTitleCaseHeadings, captionLabel, classifyLine } from './structure';
 import { assembleDocx, assemblePdf, toSourceText } from './assemble';
 
 const item = (str: string, x: number, y: number, width = str.length * 5, h = 10): TextItemLite => ({
@@ -136,8 +136,27 @@ describe('줄 종류', () => {
     ['Discussion', 'heading'],
     ['12 participants were excluded because of injury.', 'body'],
     ['The sample size was calculated a priori.', 'body'],
+    // 번호 없는 Title Case 소제목
+    ['Study Design', 'heading'],
+    ['Statistical Analysis', 'heading'],
+    ['Blood Sample Collection and Analysis', 'heading'],
+    ['Body-Composition Assessment', 'heading'],
+    ['Strengths and Limitations:', 'heading'],
+    // 표 칸·단어 하나·본문 줄은 제목이 아니다
+    ['Red blood cell count', 'body'],
+    ['Age (years) 19.85 ± 2.16', 'body'],
+    ['Taekwondo', 'body'],
+    ['Model/module and included or', 'body'],
+    ['were Measured Before Training.', 'body'],
   ])('%s → %s', (text, kind) => {
     expect(classifyLine(text)).toBe(kind);
+  });
+
+  it('참고문헌 절에서는 Title Case 줄을 제목으로 보지 않는다', () => {
+    expect(allowsTitleCaseHeadings('References')).toBe(false);
+    expect(allowsTitleCaseHeadings('7. References')).toBe(false);
+    expect(allowsTitleCaseHeadings('Methods')).toBe(true);
+    expect(classifyLine('Journal of Sports Sciences', false)).toBe('body');
   });
 
   it('캡션 라벨 정규화', () => {

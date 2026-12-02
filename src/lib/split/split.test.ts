@@ -100,6 +100,30 @@ describe('splitReviewText — 다양한 형식', () => {
     ]);
   });
 
+  it('문단 첫 줄의 소제목은 지적사항에서 빼고 제외된 원문으로 남긴다', () => {
+    const src =
+      'General Assessment: Strengths and Limitations\nThe design is appropriate.\nThe sample is small.\n\n' +
+      'Evaluation of Methods, Results, and Data Interpretation\nThe model choice is not justified.\n\n' +
+      'Concluding Remarks\nThe contribution is meaningful.';
+    const r = splitReviewText(src);
+    expect(r.mode).toBe('paragraph');
+    expect(texts(src)).toEqual([
+      'The design is appropriate.\nThe sample is small.',
+      'The model choice is not justified.',
+      'The contribution is meaningful.',
+    ]);
+    expect(uncoveredSpans(src, r.spans).map((s) => src.slice(s.start, s.end))).toEqual([
+      'General Assessment: Strengths and Limitations',
+      'Evaluation of Methods, Results, and Data Interpretation',
+      'Concluding Remarks',
+    ]);
+  });
+
+  it('소제목 한 줄만 있는 문단은 그대로 남지 않는다(내용 없는 문단 제외 규칙 유지)', () => {
+    const src = 'Concluding Remarks\n\nThe contribution is meaningful.';
+    expect(texts(src)).toEqual(['The contribution is meaningful.']);
+  });
+
   it('빈 원문', () => {
     expect(splitReviewText('').spans).toEqual([]);
     expect(splitReviewText('').mode).toBe('empty');

@@ -257,8 +257,8 @@ export function FileOpenPage() {
             <FileSlot
               key={slot}
               title={`심사자 ${n}`}
-              hint="PDF · 비워 두고 진행 가능"
-              accept=".pdf,application/pdf"
+              hint="PDF 또는 Word(.docx) · 비워 두고 진행 가능"
+              accept=".pdf,.docx,application/pdf"
               state={slots[slot]}
               lockedReason={lockReason(slot)}
               onFile={(f) => void handleFile(slot, f)}

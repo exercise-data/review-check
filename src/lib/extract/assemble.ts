@@ -5,7 +5,7 @@ import {
   recognizePageLineNumbers,
   type PageLineNumbers,
 } from './lineNumbers';
-import { classifyLine } from './structure';
+import { allowsTitleCaseHeadings, classifyLine } from './structure';
 import type { ExtractedDoc, ExtractedLine, ExtractedPage } from './types';
 
 export interface RawPdfPage {
@@ -80,7 +80,7 @@ export function assemblePdf(raw: RawPdfPage[]): Omit<ExtractedDoc, 'elapsedMs'> 
       }
       const text = joinItems(items, line.height);
       if (!text) return;
-      const kind = classifyLine(text);
+      const kind = classifyLine(text, allowsTitleCaseHeadings(section));
       if (kind === 'heading') section = text;
       out.push({
         id: out.length,
@@ -110,7 +110,7 @@ export function assembleDocx(rawText: string): Omit<ExtractedDoc, 'elapsedMs'> {
       blankBefore = true;
       continue;
     }
-    const kind = classifyLine(text);
+    const kind = classifyLine(text, allowsTitleCaseHeadings(section));
     if (kind === 'heading') section = text;
     out.push({
       id: out.length,
