@@ -5,6 +5,7 @@ import {
   type Finding,
   type HistoryEntry,
   type Manuscript,
+  type NoteTranslation,
   type ReportDraft,
   type ReportLanguage,
   type Review,
@@ -194,6 +195,20 @@ export function updateManuscript(
   at: string,
 ): CaseFile {
   return { ...c, manuscript: { ...c.manuscript, ...patch }, updatedAt: at };
+}
+
+/** 영문 리포트용 의견 영어 문안 저장(null = 지움) */
+export function setNoteTranslation(
+  c: CaseFile,
+  findingId: string,
+  t: NoteTranslation | null,
+  at: string,
+): CaseFile {
+  const all = { ...c.noteTranslations };
+  if (t) all[findingId] = t;
+  else if (findingId in all) delete all[findingId];
+  else return c;
+  return { ...c, noteTranslations: all, updatedAt: at };
 }
 
 /** 리포트 근거 문안 저장(null = 편집본을 버리고 자동 초안으로 되돌림) */

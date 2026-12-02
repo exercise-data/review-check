@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { Packer } from 'docx';
 import mammoth from 'mammoth';
 import type { CaseFile } from '../../types/case';
-import { createCase, setReportDraft, setReviewFile, updateFinding } from '../../state/caseModel';
+import {
+  createCase,
+  setNoteTranslation,
+  setReportDraft,
+  setReviewFile,
+  updateFinding,
+} from '../../state/caseModel';
 import { autoSplitReview } from '../../state/commentEdits';
 import { buildReport, checkGate, draftText } from './reportModel';
 import { buildReportDocx } from './reportDocx';
@@ -93,6 +99,68 @@ describe('draftText', () => {
     expect(ko).toContain('- 심사자 1 1-2 (부분만 일치): [편집위원 의견을 입력하세요]');
     const en = draftText(buildReport(setup(), 'en', 'x'));
     expect(en).toContain('1 exact match, 1 partial match, 0 mismatch, and 1 not applicable');
+  });
+});
+
+describe('영문 리포트 — 한국어 의견의 영어 문안', () => {
+  const KO = '원고 2.1절에 표본 수가 없다.';
+  const withKoreanNote = () => {
+    const c = setup();
+    return updateFinding(c, c.findings[0]!.id, { editorNote: KO }, T1);
+  };
+
+  it('영어 문안이 없으면 한국어 의견을 그대로 두고 미번역으로 표시', () => {
+    const m = buildReport(withKoreanNote(), 'en', 'x');
+    expect(m.matched[0]).toMatchObject({ note: KO, noteTranslation: 'missing', noteSource: KO });
+    expect(m.untranslated).toEqual(['1-1']);
+  });
+
+  it('지금 의견으로 만든 영어 문안이 있으면 영문 리포트·초안에 그것을 쓴다', () => {
+    let c = withKoreanNote();
+    const id = c.findings[0]!.id;
+    c = setNoteTranslation(
+      c,
+      id,
+      { source: KO, text: 'Sample size is missing in 2.1.', machine: true, updatedAt: T1 },
+      T1,
+    );
+    const m = buildReport(c, 'en', 'x');
+    expect(m.matched[0]).toMatchObject({
+      note: 'Sample size is missing in 2.1.',
+      noteTranslation: 'translated',
+    });
+    expect(m.untranslated).toEqual([]);
+    expect(draftText(m)).toContain('1-1 (Exact match): Sample size is missing in 2.1.');
+    // 국문 리포트는 원래 의견
+    expect(buildReport(c, 'ko', 'x').matched[0]!.note).toBe(KO);
+  });
+
+  it('영어 문안을 만든 뒤 의견이 바뀌면 낡은 문안으로 보고 한국어 의견 + 경고', () => {
+    let c = withKoreanNote();
+    const id = c.findings[0]!.id;
+    c = setNoteTranslation(c, id, { source: KO, text: 'old', machine: false, updatedAt: T1 }, T1);
+    c = updateFinding(c, id, { editorNote: '표본 수가 2.1절에 없다(수정).' }, T1);
+    const m = buildReport(c, 'en', 'x');
+    expect(m.matched[0]!.noteTranslation).toBe('stale');
+    expect(m.matched[0]!.note).toBe('표본 수가 2.1절에 없다(수정).');
+    expect(m.untranslated).toEqual(['1-1']);
+  });
+
+  it('처음부터 영어로 쓴 의견은 변환 대상이 아니다', () => {
+    const m = buildReport(setup(), 'en', 'x');
+    expect(m.matched[0]!.noteTranslation).toBeNull();
+    expect(m.untranslated).toEqual([]);
+  });
+
+  it('setNoteTranslation 은 저장·삭제하고, 지울 것이 없으면 그대로', () => {
+    const c0 = withKoreanNote();
+    const id = c0.findings[0]!.id;
+    const t = { source: KO, text: 'x', machine: true, updatedAt: T1 };
+    const c1 = setNoteTranslation(c0, id, t, T1);
+    expect(c1.noteTranslations?.[id]).toEqual(t);
+    const c2 = setNoteTranslation(c1, id, null, T1);
+    expect(c2.noteTranslations?.[id]).toBeUndefined();
+    expect(setNoteTranslation(c2, id, null, T1)).toBe(c2);
   });
 });
 

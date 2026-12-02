@@ -1173,6 +1173,60 @@ kbd {
   gap: 1.2rem;
   align-items: start;
 }
+/* 영문 리포트 — 한국어 의견의 제출용 영어 문안 */
+.note-translations {
+  margin-bottom: 1.2rem;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.nt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+.nt-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-list > li {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}
+.nt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.nt-head .btn {
+  margin-left: auto;
+}
+.nt-source {
+  margin: 0.3rem 0;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+.nt-text {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.9rem;
+}
+.badge.muted {
+  background: #eef0f3;
+  color: var(--muted);
+}
+.badge.ok {
+  background: #e6f4ea;
+  color: #1e6b34;
+}
 .draft-text {
   width: 100%;
   padding: 0.6rem;

@@ -3,6 +3,7 @@ import type {
   Comment,
   Finding,
   Manuscript,
+  NoteTranslation,
   ReportDraft,
   ReportLanguage,
   ReviewerNo,
@@ -12,6 +13,7 @@ import {
   removeReviewFile,
   setCommentOpinion,
   setManuscriptFile,
+  setNoteTranslation,
   setReportDraft,
   setReviewFile,
   updateFinding,
@@ -54,7 +56,13 @@ export type CaseAction =
   | { type: 'comment/delete'; commentId: string; at: string }
   | { type: 'comment/restore'; comment: Comment; findings: Finding[]; at: string }
   | { type: 'comment/addFromSpan'; reviewId: string; span: TextSpan; at: string }
-  | { type: 'report/setDraft'; lang: ReportLanguage; draft: ReportDraft | null; at: string };
+  | { type: 'report/setDraft'; lang: ReportLanguage; draft: ReportDraft | null; at: string }
+  | {
+      type: 'report/setNoteTranslation';
+      findingId: string;
+      translation: NoteTranslation | null;
+      at: string;
+    };
 
 export function caseReducer(state: CaseFile | null, action: CaseAction): CaseFile | null {
   if (action.type === 'case/load') return action.case;
@@ -90,5 +98,7 @@ export function caseReducer(state: CaseFile | null, action: CaseAction): CaseFil
       return addCommentFromSpan(state, action.reviewId, action.span, action.at);
     case 'report/setDraft':
       return setReportDraft(state, action.lang, action.draft, action.at);
+    case 'report/setNoteTranslation':
+      return setNoteTranslation(state, action.findingId, action.translation, action.at);
   }
 }

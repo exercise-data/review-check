@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-`PLAN.md` 로드맵 6단계까지 완료: F1~F9 MVP, 기밀성 검증, 추출 회귀 테스트, GitHub Pages 배포(`https://exercise-data.github.io/review-check/`, `main` 푸시 시 `.github/workflows/deploy.yml`로 lint·test·build·check:offline 통과 후 자동 배포), 예시 논문(`samples/private/`)으로 배포 주소에서 전체 흐름 시험·재점검. 시험에서 나온 개선 후보·원고 자동 재추출·0절 UX 원칙 점검까지 완료. 남은 것은 PRD 미결 사항(사용 범위, `판정 대상 아님` 채택, 리포트 기본 언어, 결정서 반영 수준), 선택 기능 OCR, 7단계(F10~F12, 실사용 후). **작업을 재개할 때는 `PLAN.md` 맨 앞의 "▶ 다음에 시작할 일" 절부터 확인할 것.** React 19 + Vite + TypeScript. 이 저장소는 소유권을 기록하지 않는 드라이브(E:)에 있어 git 명령에 `-c safe.directory=E:/0_Vibe_Coding/Dev_review-check`가 필요할 수 있다. 구현은 `PRD.md`의 기술 구성안과 `PLAN.md` 순서를 기준으로 하고, PRD에 적힌 결정(스택, 판정 기준, 데이터 구조, 미결 사항)을 임의로 바꾸지 말 것.
+`PLAN.md` 로드맵 6단계까지 완료: F1~F9 MVP, 기밀성 검증, 추출 회귀 테스트, GitHub Pages 배포(`https://exercise-data.github.io/review-check/`, `main` 푸시 시 `.github/workflows/deploy.yml`로 lint·test·build·check:offline 통과 후 자동 배포), 예시 논문(`samples/private/`)으로 배포 주소에서 전체 흐름 시험·재점검. 시험에서 나온 개선 후보·원고 자동 재추출·0절 UX 원칙 점검까지 완료. PRD 미결 중 사용 범위(개인용)·`판정 대상 아님`(채택)·리포트 기본 언어(국문, 제출용 영문 리포트에서 한국어 의견을 영어로 변환)는 2026-12-02 결정·반영. 남은 것은 결정서 반영 수준(미결), 선택 기능 OCR, 7단계(F10~F12, 실사용 후). **작업을 재개할 때는 `PLAN.md` 맨 앞의 "▶ 다음에 시작할 일" 절부터 확인할 것.** React 19 + Vite + TypeScript. 이 저장소는 소유권을 기록하지 않는 드라이브(E:)에 있어 git 명령에 `-c safe.directory=E:/0_Vibe_Coding/Dev_review-check`가 필요할 수 있다. 구현은 `PRD.md`의 기술 구성안과 `PLAN.md` 순서를 기준으로 하고, PRD에 적힌 결정(스택, 판정 기준, 데이터 구조, 미결 사항)을 임의로 바꾸지 말 것.
 
 ## 명령
 
@@ -21,7 +21,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 코드 구조
 
-- `src/types/case.ts` — 작업 파일 데이터 모델의 단일 소스(`SCHEMA_VERSION` 포함). `src/types/settings.ts` — 미결 사항을 담는 설정.
+- `src/types/case.ts` — 작업 파일 데이터 모델의 단일 소스(`SCHEMA_VERSION` 포함). `src/types/settings.ts` — PRD 결정·미결 사항을 담는 설정(`판정 대상 아님` 켜짐, 리포트 기본 국문).
 - `src/state/caseModel.ts` — 순수 상태 전이 함수. Finding 추적 필드 변경 시 `history` 자동 append. `caseReducer.ts`는 액션에 `at`(시각)을 담아 결정적으로 유지.
 - `src/state/CaseProvider.tsx` — 열린 작업 1건 + IndexedDB debounce 자동 저장. `caseContext.ts`의 `useCase()`/`useSettings()`로 접근.
 - `src/lib/storage/` — `db.ts`(idb: `cases`·`summaries`·`settings` 스토어), `caseFile.ts`(.json 직렬화·검증·마이그레이션 자리).
@@ -38,7 +38,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 배포본 점검: `npm run build` → `npx vite preview`(CSP 적용 상태)로 네트워크 탭·콘솔(CSP 위반)을 확인한다. 개발 서버는 CSP가 없어 이 점검을 대신하지 못한다.
 - `src/lib/report/` — `reportModel.ts`(검토 완료 판정만 담는 `buildReport`, 리포트 게이트 `checkGate`, 근거 문안 초안 `draftText`), `i18n.ts`(영문·국문 문구), `reportDocx.ts`(docx 동적 import). 미리보기·Word·인쇄가 같은 모델을 그린다. 초안은 판정·근거·의견을 옮길 뿐 새 판단이나 저자 결정서 처리 방침(미결)을 넣지 않는다. 편집한 문안은 `CaseFile.reportDrafts`.
 - `src/lib/storage/exportLog.ts` — .json 내보내기와 "백업 권장" 판단. 마지막 내보내기 시각은 작업 파일이 아니라 localStorage(내보내자마자 변경됨이 되지 않도록). 삭제는 작업 목록 한 곳에서 처리(작업 화면은 `/?delete=ID`로 이동).
-- `src/lib/translate/translator.ts`·`src/features/shared/Bilingual.tsx` — 지적사항 한국어 병기. **브라우저 내장 번역(Translator API, on-device)만** 쓴다 — 외부 번역 API·서비스 추가 금지(기밀성 불변조건 1). 번역은 참고용 표시일 뿐 작업 파일에 저장하지 않고, 판정·나누기·근거 지정은 원문 기준. 원문이 한국어면 번역하지 않는다.
+- `src/lib/translate/translator.ts`·`src/features/shared/Bilingual.tsx` — 지적사항 한국어 병기. **브라우저 내장 번역(Translator API, on-device)만** 쓴다 — 외부 번역 API·서비스 추가 금지(기밀성 불변조건 1). 번역은 참고용 표시일 뿐 작업 파일에 저장하지 않고, 판정·나누기·근거 지정은 원문 기준. 원문이 한국어면 번역하지 않는다. 반대 방향(한국어→영어, `koEnTranslationStore`)은 영문 리포트 제출용 의견 변환에만 쓰며, 이쪽은 제출할 문안이라 `CaseFile.noteTranslations`에 저장하고 편집위원이 고친다(판정 기록이 아니므로 history 에는 남기지 않음).
 - `src/lib/locate/autoLocate.ts` — 상세 검토에서 카드를 열 때 원고 위치(근거 → 위치 표기 → 단어 추정). 추정은 "추정"으로 표시하고 `searchTerms`에 기록하지 않는다. 카드는 열림·닫힘 상태가 있고(`ReviewPage`의 `collapsed`·`openSeq`), 수동 이동·안내는 그 카드를 연 동안만 유효하다.
 - `src/lib/storage/casePrefs.ts` — 작업별 화면 편의 설정(마지막 리포트 언어)을 localStorage 에.
 - `src/app/` — HashRouter 라우팅(`/`, `/new`, `/case/:id/{files,comments,review,report}`), 레이아웃.
@@ -103,4 +103,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 미결 사항 — 임의로 결정하지 말 것
 
-`PRD.md` 말미의 체크리스트가 열려 있다: 사용 범위(개인용 vs 편집위원회 공유), `판정 대상 아님` 범주 채택 여부, 리포트 기본 언어, 리포트를 저자 결정서에 반영할 수준, 시험용 논문 선정. 이 중 하나에 의존하는 구현이 필요하면 한쪽으로 확정해 버리지 말고 사용자에게 확인하거나, 양쪽을 수용하는 구조(예: `판정 대상 아님`을 설정으로 토글)로 남겨 둘 것. 결정이 내려지면 `PRD.md`의 체크리스트도 함께 갱신한다.
+**결정됨(2026-12-02)**: 사용 범위 = 개인용(공유 기능은 만들지 않되 단일 사용자 가정을 데이터 모델에 못 박지 않음), `판정 대상 아님` = 채택, 리포트 기본 언어 = 국문(화면·편집위원 의견은 한국어, 제출은 영어 — 영문 리포트에서 한국어 의견을 브라우저 내장 번역(한국어→영어, 기기 안)으로 변환해 편집위원이 고치는 기능이 필수. `CaseFile.noteTranslations`, `features/report/NoteTranslations.tsx`), 시험용 논문 = 사용자 제공 예시 파일.
+
+**아직 열려 있음**: 리포트를 저자 결정서에 반영할 수준. 이에 의존하는 구현이 필요하면 한쪽으로 확정해 버리지 말고 사용자에게 확인하거나, 양쪽을 수용하는 구조(예: `판정 대상 아님`을 설정으로 토글)로 남겨 둘 것. 결정이 내려지면 `PRD.md`의 체크리스트도 함께 갱신한다.

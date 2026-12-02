@@ -141,9 +141,25 @@ export interface CaseFile {
   history: HistoryEntry[];
   /** 리포트 '수정후 재심사' 근거 문안 — 편집위원이 고친 본문(언어별). 없으면 자동 초안을 보여 준다 */
   reportDrafts?: Partial<Record<ReportLanguage, ReportDraft>>;
+  /**
+   * 영문 리포트(제출용)에 넣을 편집위원 의견의 영어 문안 — Finding ID 별.
+   * 의견은 한국어로 쓰고, 제출할 때 브라우저 내장 번역(기기 안)으로 초안을 만든 뒤 편집위원이 고친다.
+   * 판정 기록이 아니라 리포트 문안이므로 history 에 남기지 않는다(reportDrafts 와 같음).
+   */
+  noteTranslations?: Record<string, NoteTranslation>;
 }
 
-/** 리포트 언어 — 기본값은 PRD 미결(설정 AppSettings.defaultReportLanguage) */
+/** 편집위원 의견의 영어 문안 */
+export interface NoteTranslation {
+  /** 이 문안을 만들 때의 한국어 의견 — 지금 의견과 다르면 의견이 그 뒤에 바뀐 것(다시 변환 필요) */
+  source: string;
+  text: string;
+  /** 기계 번역 그대로인가(편집위원이 고치면 false) — 화면 표시용 */
+  machine: boolean;
+  updatedAt: string;
+}
+
+/** 리포트 언어 — 기본값은 국문(설정 AppSettings.defaultReportLanguage, 2026-12-02 결정) */
 export type ReportLanguage = 'en' | 'ko';
 
 export interface ReportDraft {

@@ -29,7 +29,11 @@ interface TranslatorFactory {
   }): Promise<TranslatorLike>;
 }
 
-const LANGS = { sourceLanguage: 'en', targetLanguage: 'ko' } as const;
+/** 번역 방향 — 지적사항 병기는 영어→한국어, 영문 리포트 제출용 의견 변환은 한국어→영어 */
+export interface LangPair {
+  sourceLanguage: string;
+  targetLanguage: string;
+}
 
 /** 한글이 글자의 30% 이상이면 한국어 원문으로 본다 → 번역하지 않고 원문만 표시 */
 export function isKoreanText(text: string): boolean {
@@ -59,7 +63,10 @@ export class TranslationStore {
   private readonly listeners = new Set<Listener>();
   private checked = false;
 
-  constructor(private readonly factory: () => TranslatorFactory | undefined) {}
+  constructor(
+    private readonly factory: () => TranslatorFactory | undefined,
+    private readonly langs: LangPair = { sourceLanguage: 'en', targetLanguage: 'ko' },
+  ) {}
 
   subscribe = (l: Listener) => {
     this.listeners.add(l);
@@ -81,7 +88,7 @@ export class TranslationStore {
     const f = this.factory();
     if (!f) return this.set('unsupported');
     try {
-      const a = await f.availability(LANGS);
+      const a = await f.availability(this.langs);
       if (a === 'available') await this.enable();
       else if (a === 'downloadable') this.set('downloadable');
       else if (a === 'downloading') await this.enable();
@@ -99,7 +106,7 @@ export class TranslationStore {
     this.set('downloading');
     try {
       this.translator = await f.create({
-        ...LANGS,
+        ...this.langs,
         monitor: (m) =>
           m.addEventListener('downloadprogress', (e) => {
             this.progress = (e as unknown as { loaded: number }).loaded ?? 0;
@@ -137,6 +144,17 @@ export class TranslationStore {
   }
 }
 
-export const translationStore = new TranslationStore(
-  () => (globalThis as unknown as { Translator?: TranslatorFactory }).Translator,
-);
+const browserTranslator = () =>
+  (globalThis as unknown as { Translator?: TranslatorFactory }).Translator;
+
+/** 지적사항 한국어 병기(영어→한국어) */
+export const translationStore = new TranslationStore(browserTranslator);
+
+/**
+ * 영문 리포트 제출용 — 편집위원의 한국어 의견을 영어로(한국어→영어). 결과는 편집위원이 고칠 수 있는
+ * 초안이며, 병기와 달리 작업 파일(noteTranslations)에 저장된다 — 제출할 문안이기 때문.
+ */
+export const koEnTranslationStore = new TranslationStore(browserTranslator, {
+  sourceLanguage: 'ko',
+  targetLanguage: 'en',
+});

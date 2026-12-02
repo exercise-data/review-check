@@ -1,6 +1,7 @@
 import type { CaseFile, ReportLanguage, ReviewerNo, Verdict } from '../../types/case';
 import { missingForReport, type MissingItem } from '../../state/reviewRules';
 import { REPORT_STRINGS } from './i18n';
+import { isKoreanText } from '../translate/translator';
 
 /**
  * 리포트 데이터 — 미리보기·Word·인쇄가 모두 이 모델 하나를 그린다.
@@ -9,6 +10,7 @@ import { REPORT_STRINGS } from './i18n';
 
 export interface ReportItem {
   commentId: string;
+  findingId: string;
   /** "1-3" */
   label: string;
   reviewerNo: ReviewerNo;
@@ -18,6 +20,14 @@ export interface ReportItem {
   /** "원고 내 해당 내용 없음" + 사용한 검색어 (다름 판정일 때만) */
   noEvidenceTerms: string[] | null;
   note: string;
+  /**
+   * 영문 리포트에서 의견 문안 상태. translated = 영어 문안 사용, missing = 한국어 의견인데 영어 문안 없음,
+   * stale = 영어 문안을 만든 뒤 한국어 의견이 바뀜. 둘 다 리포트에는 한국어 의견이 그대로 들어간다.
+   * 국문 리포트이거나 의견이 비었거나 처음부터 영어면 null.
+   */
+  noteTranslation: 'translated' | 'missing' | 'stale' | null;
+  /** 편집위원이 쓴 원래 의견(한국어) */
+  noteSource: string;
 }
 
 export interface ReportModel {
@@ -34,6 +44,8 @@ export interface ReportModel {
   matched: ReportItem[];
   mismatched: ReportItem[];
   notApplicable: ReportItem[];
+  /** 영문 리포트인데 영어 문안이 없거나 낡은 의견의 항목 라벨 — 제출 전 경고용 */
+  untranslated: string[];
 }
 
 const labelOf = (reviewerNo: number, order: number) => `${reviewerNo}-${order + 1}`;
@@ -45,8 +57,11 @@ export function buildReport(c: CaseFile, lang: ReportLanguage, date: string): Re
   for (const cm of c.comments) {
     const f = findingOf.get(cm.id);
     if (!f || !f.reviewed || f.verdict === null) continue;
+    const source = f.editorNote.trim();
+    const { note, state } = noteFor(c, f.id, source, lang);
     items.push({
       commentId: cm.id,
+      findingId: f.id,
       label: labelOf(cm.reviewerNo, cm.order),
       reviewerNo: cm.reviewerNo,
       commentText: cm.text,
@@ -54,7 +69,9 @@ export function buildReport(c: CaseFile, lang: ReportLanguage, date: string): Re
       evidence: f.evidence.map((e) => ({ quote: e.quote, location: s.location(e.location) })),
       noEvidenceTerms:
         f.verdict === 'mismatch' && f.noEvidenceInManuscript ? [...f.searchTerms] : null,
-      note: f.editorNote.trim(),
+      note,
+      noteTranslation: state,
+      noteSource: source,
     });
   }
   const counts: Record<Verdict, number> = {
@@ -77,7 +94,24 @@ export function buildReport(c: CaseFile, lang: ReportLanguage, date: string): Re
     matched: items.filter((i) => i.verdict === 'exact_match'),
     mismatched: items.filter((i) => i.verdict === 'partial_match' || i.verdict === 'mismatch'),
     notApplicable: items.filter((i) => i.verdict === 'not_applicable'),
+    untranslated: items
+      .filter((i) => i.noteTranslation === 'missing' || i.noteTranslation === 'stale')
+      .map((i) => i.label),
   };
+}
+
+/** 리포트 언어에 맞는 의견 문안. 영문이면 지금 의견으로 만든 영어 문안이 있을 때만 그것을 쓴다 */
+function noteFor(
+  c: CaseFile,
+  findingId: string,
+  source: string,
+  lang: ReportLanguage,
+): { note: string; state: ReportItem['noteTranslation'] } {
+  if (lang !== 'en' || !source || !isKoreanText(source)) return { note: source, state: null };
+  const t = c.noteTranslations?.[findingId];
+  if (!t || !t.text.trim()) return { note: source, state: 'missing' };
+  if (t.source !== source) return { note: source, state: 'stale' };
+  return { note: t.text.trim(), state: 'translated' };
 }
 
 // ── 리포트 게이트 (PLAN 8절) ─────────────────────────────

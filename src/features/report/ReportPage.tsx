@@ -8,6 +8,7 @@ import { MISSING_LABEL } from '../../state/reviewRules';
 import { VERDICT_META } from '../../lib/verdict';
 import { safeFileName, saveBlob } from '../../lib/download';
 import { ReportPreview } from './ReportPreview';
+import { NoteTranslations } from './NoteTranslations';
 import { lastReportLanguage, rememberReportLanguage } from '../../lib/storage/casePrefs';
 
 const now = () => new Date().toISOString();
@@ -22,7 +23,7 @@ type ExportKind = 'word' | 'print';
 export function ReportPage() {
   const { caseFile, dispatch } = useCase();
   const { settings } = useSettings();
-  // 리포트 기본 언어는 PRD 미결 — 설정값이 없으면 매번 고른다
+  // 리포트 기본 언어는 국문(설정값, 2026-12-02 결정). 제출용은 영문을 골라 의견을 영어로 변환한다.
   // 이 작업에서 마지막으로 고른 언어를 기억한다(작업별, 이 브라우저에만)
   const [lang, setLangState] = useState<ReportLanguage | null>(
     () => lastReportLanguage(caseFile.id) ?? settings.defaultReportLanguage,
@@ -70,8 +71,9 @@ export function ReportPage() {
   };
 
   // 누락이 있으면 한 번 더 확인 (PLAN 9절: 경고 무시하고 생성할지 확인)
+  const untranslated = model?.untranslated ?? [];
   const requestExport = (kind: ExportKind) => {
-    if (gate.missing.length > 0) setPending(kind);
+    if (gate.missing.length > 0 || untranslated.length > 0) setPending(kind);
     else void doExport(kind);
   };
 
@@ -90,7 +92,7 @@ export function ReportPage() {
                   checked={lang === l}
                   onChange={() => setLang(l)}
                 />
-                {l === 'ko' ? '국문' : '영문'}
+                {l === 'ko' ? '국문' : '영문(제출용)'}
               </label>
             ))}
           </fieldset>
@@ -117,9 +119,19 @@ export function ReportPage() {
       {pending && (
         <div className="gate-confirm no-print" role="alertdialog" aria-label="누락 경고 확인">
           <span>
-            근거 또는 의견이 빈 '부분만 일치'·'다름' 항목이 {gate.missing.length}건 있습니다
-            {includedMissing.length > 0 && ` (리포트 포함 ${includedMissing.length}건)`}. 그래도
-            저장할까요?
+            {gate.missing.length > 0 && (
+              <>
+                근거 또는 의견이 빈 '부분만 일치'·'다름' 항목이 {gate.missing.length}건 있습니다
+                {includedMissing.length > 0 && ` (리포트 포함 ${includedMissing.length}건)`}.{' '}
+              </>
+            )}
+            {untranslated.length > 0 && (
+              <>
+                영어 문안이 없거나 의견이 바뀐 항목({untranslated.join(', ')})은 한국어 의견이
+                그대로 들어갑니다.{' '}
+              </>
+            )}
+            그래도 저장할까요?
           </span>
           <button
             type="button"
@@ -141,8 +153,8 @@ export function ReportPage() {
         <div className="empty no-print">
           <p>리포트 언어를 고르세요.</p>
           <p className="muted">
-            영문(저자 결정서 첨부용)과 국문(내부 기록용) 중 이번 리포트에 쓸 언어를 위에서 고르면
-            미리보기가 만들어집니다.
+            국문(기본)과 영문(제출용 — 한국어 의견을 영어로 변환) 중 이번 리포트에 쓸 언어를 위에서
+            고르면 미리보기가 만들어집니다.
           </p>
         </div>
       ) : model && model.includedCount === 0 ? (
@@ -159,6 +171,7 @@ export function ReportPage() {
         model && (
           <div className="report-columns">
             <div className="report-editor no-print">
+              {lang === 'en' && <NoteTranslations model={model} />}
               <h2>'수정후 재심사' 근거 문안</h2>
               <p className="muted small">
                 판정·근거·의견으로 만든 초안입니다. 자유롭게 고치세요 — 고친 내용은 자동 저장되고
