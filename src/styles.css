@@ -1260,6 +1260,17 @@ kbd {
   margin: 1rem 0 0.3rem;
   font-size: 0.95rem;
 }
+/* 제목 오른쪽 복사 버튼(인쇄 제외) */
+.report-doc .with-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.report-doc .copy-btn {
+  flex-shrink: 0;
+  font-weight: normal;
+}
 .report-meta {
   display: grid;
   grid-template-columns: max-content 1fr;

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-`PLAN.md` 로드맵 6단계까지 완료: F1~F9 MVP, 기밀성 검증, 추출 회귀 테스트, GitHub Pages 배포(`https://exercise-data.github.io/review-check/`, `main` 푸시 시 `.github/workflows/deploy.yml`로 lint·test·build·check:offline 통과 후 자동 배포), 예시 논문(`samples/private/`)으로 배포 주소에서 전체 흐름 시험·재점검. 시험에서 나온 개선 후보·원고 자동 재추출·0절 UX 원칙 점검까지 완료. PRD 미결 중 사용 범위(개인용)·`판정 대상 아님`(채택)·리포트 기본 언어(국문, 제출용 영문 리포트에서 한국어 의견을 영어로 변환)는 2026-12-02 결정·반영. 남은 것은 결정서 반영 수준(미결), 선택 기능 OCR, 7단계(F10~F12, 실사용 후). **작업을 재개할 때는 `PLAN.md` 맨 앞의 "▶ 다음에 시작할 일" 절부터 확인할 것.** React 19 + Vite + TypeScript. 이 저장소는 소유권을 기록하지 않는 드라이브(E:)에 있어 git 명령에 `-c safe.directory=E:/0_Vibe_Coding/Dev_review-check`가 필요할 수 있다. 구현은 `PRD.md`의 기술 구성안과 `PLAN.md` 순서를 기준으로 하고, PRD에 적힌 결정(스택, 판정 기준, 데이터 구조, 미결 사항)을 임의로 바꾸지 말 것.
+`PLAN.md` 로드맵 6단계까지 완료: F1~F9 MVP, 기밀성 검증, 추출 회귀 테스트, GitHub Pages 배포(`https://exercise-data.github.io/review-check/`, `main` 푸시 시 `.github/workflows/deploy.yml`로 lint·test·build·check:offline 통과 후 자동 배포), 예시 논문(`samples/private/`)으로 배포 주소에서 전체 흐름 시험·재점검. 시험에서 나온 개선 후보·원고 자동 재추출·0절 UX 원칙 점검까지 완료. PRD 미결 사항은 2026-12-02 모두 결정·반영(아래 "미결 사항" 절). 남은 것은 선택 기능 OCR, 7단계(F10~F12, 실사용 후). **작업을 재개할 때는 `PLAN.md` 맨 앞의 "▶ 다음에 시작할 일" 절부터 확인할 것.** React 19 + Vite + TypeScript. 이 저장소는 소유권을 기록하지 않는 드라이브(E:)에 있어 git 명령에 `-c safe.directory=E:/0_Vibe_Coding/Dev_review-check`가 필요할 수 있다. 구현은 `PRD.md`의 기술 구성안과 `PLAN.md` 순서를 기준으로 하고, PRD에 적힌 결정(스택, 판정 기준, 데이터 구조, 미결 사항)을 임의로 바꾸지 말 것.
 
 ## 명령
 
@@ -36,7 +36,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `src/features/review/` — 상세 검토. 원고 뷰어는 추출 텍스트를 그린다(PDF 원본 렌더링 아님). 검색을 실행하면 현재 지적사항의 `searchTerms`에 자동 기록된다.
 - `src/test-utils/minipdf.ts` — 테스트·샘플용 최소 PDF 생성기. `pdfNode.ts`는 Node(테스트)에서 PDF.js legacy 빌드로 추출해 브라우저와 같은 `assemblePdf`를 거친다. `sampleDocs.ts`는 합성 원고·심사의견의 단일 소스(`npm run samples`와 `samples.regression.test.ts`가 공유).
 - 배포본 점검: `npm run build` → `npx vite preview`(CSP 적용 상태)로 네트워크 탭·콘솔(CSP 위반)을 확인한다. 개발 서버는 CSP가 없어 이 점검을 대신하지 못한다.
-- `src/lib/report/` — `reportModel.ts`(검토 완료 판정만 담는 `buildReport`, 리포트 게이트 `checkGate`, 근거 문안 초안 `draftText`), `i18n.ts`(영문·국문 문구), `reportDocx.ts`(docx 동적 import). 미리보기·Word·인쇄가 같은 모델을 그린다. 초안은 판정·근거·의견을 옮길 뿐 새 판단이나 저자 결정서 처리 방침(미결)을 넣지 않는다. 편집한 문안은 `CaseFile.reportDrafts`.
+- `src/lib/report/` — `reportModel.ts`(검토 완료 판정만 담는 `buildReport`, 리포트 게이트 `checkGate`, 근거 문안 초안 `draftText`), `i18n.ts`(영문·국문 문구), `reportDocx.ts`(docx 동적 import). 미리보기·Word·인쇄가 같은 모델을 그린다. 초안은 판정·근거·의견을 옮길 뿐 새 판단이나 저자 대상 처리 방침("답변 불필요" 등)을 넣지 않는다. 편집한 문안은 `CaseFile.reportDrafts`. `reportText.ts`는 같은 모델의 일반 텍스트(리포트 전체·지적사항별) — 편집위원이 투고시스템 양식에 맞게 복사·편집해 제출하므로 리포트 화면에 "텍스트로 복사"·항목별 복사 버튼(클립보드, 외부 전송 없음)이 있다.
 - `src/lib/storage/exportLog.ts` — .json 내보내기와 "백업 권장" 판단. 마지막 내보내기 시각은 작업 파일이 아니라 localStorage(내보내자마자 변경됨이 되지 않도록). 삭제는 작업 목록 한 곳에서 처리(작업 화면은 `/?delete=ID`로 이동).
 - `src/lib/translate/translator.ts`·`src/features/shared/Bilingual.tsx` — 지적사항 한국어 병기. **브라우저 내장 번역(Translator API, on-device)만** 쓴다 — 외부 번역 API·서비스 추가 금지(기밀성 불변조건 1). 번역은 참고용 표시일 뿐 작업 파일에 저장하지 않고, 판정·나누기·근거 지정은 원문 기준. 원문이 한국어면 번역하지 않는다. 반대 방향(한국어→영어, `koEnTranslationStore`)은 영문 리포트 제출용 의견 변환에만 쓰며, 이쪽은 제출할 문안이라 `CaseFile.noteTranslations`에 저장하고 편집위원이 고친다(판정 기록이 아니므로 history 에는 남기지 않음).
 - `src/lib/locate/autoLocate.ts` — 상세 검토에서 카드를 열 때 원고 위치(근거 → 위치 표기 → 단어 추정). 추정은 "추정"으로 표시하고 `searchTerms`에 기록하지 않는다. 카드는 열림·닫힘 상태가 있고(`ReviewPage`의 `collapsed`·`openSeq`), 수동 이동·안내는 그 카드를 연 동안만 유효하다.
@@ -105,4 +105,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **결정됨(2026-12-02)**: 사용 범위 = 개인용(공유 기능은 만들지 않되 단일 사용자 가정을 데이터 모델에 못 박지 않음), `판정 대상 아님` = 채택, 리포트 기본 언어 = 국문(화면·편집위원 의견은 한국어, 제출은 영어 — 영문 리포트에서 한국어 의견을 브라우저 내장 번역(한국어→영어, 기기 안)으로 변환해 편집위원이 고치는 기능이 필수. `CaseFile.noteTranslations`, `features/report/NoteTranslations.tsx`), 시험용 논문 = 사용자 제공 예시 파일.
 
-**아직 열려 있음**: 리포트를 저자 결정서에 반영할 수준. 이에 의존하는 구현이 필요하면 한쪽으로 확정해 버리지 말고 사용자에게 확인하거나, 양쪽을 수용하는 구조(예: `판정 대상 아님`을 설정으로 토글)로 남겨 둘 것. 결정이 내려지면 `PRD.md`의 체크리스트도 함께 갱신한다.
+리포트의 저자 결정서 반영 수준 = **리포트 전체**(투고시스템마다 양식이 달라 편집위원이 필요한 부분을 복사·편집해 제출 → 분석 결과를 빠짐없이, 복사하기 쉽게).
+
+새로 열리는 결정 사항이 생기면 한쪽으로 확정해 버리지 말고 사용자에게 확인하거나 양쪽을 수용하는 구조로 남겨 둘 것. 결정이 내려지면 `PRD.md`의 체크리스트도 함께 갱신한다.

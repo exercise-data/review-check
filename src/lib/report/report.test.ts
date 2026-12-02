@@ -12,6 +12,7 @@ import {
 import { autoSplitReview } from '../../state/commentEdits';
 import { buildReport, checkGate, draftText } from './reportModel';
 import { buildReportDocx } from './reportDocx';
+import { itemPlainText, reportPlainText } from './reportText';
 
 const T0 = '2026-12-01T00:00:00.000Z';
 const T1 = '2026-12-01T00:01:00.000Z';
@@ -161,6 +162,46 @@ describe('영문 리포트 — 한국어 의견의 영어 문안', () => {
     const c2 = setNoteTranslation(c1, id, null, T1);
     expect(c2.noteTranslations?.[id]).toBeUndefined();
     expect(setNoteTranslation(c2, id, null, T1)).toBe(c2);
+  });
+});
+
+describe('복사용 일반 텍스트 (결정서에는 리포트 전체를 받아 골라 쓴다)', () => {
+  it('지적사항 한 건: 머리·원문·근거·의견', () => {
+    const m = buildReport(setup(), 'ko', '2026-12-01');
+    expect(itemPlainText(m, m.matched[0]!)).toBe(
+      [
+        '심사자 1 1-1 — 정확히 일치',
+        '지적사항: 1. Sample size missing.',
+        '원고 근거:',
+        '- "Twenty men" (3쪽, 120행)',
+        '편집위원 의견: Sample size is indeed missing.',
+      ].join('\n'),
+    );
+  });
+
+  it('리포트 전체: 미리보기와 같은 순서로 모든 절과 근거 문안을 담는다', () => {
+    const m = buildReport(setup(), 'en', '2026-12-01');
+    const t = reportPlainText(m, 'Draft body.');
+    const order = [
+      'Fact-Consistency Check of Reviewer Comments',
+      'Manuscript ID: M-7',
+      '[Summary]',
+      'Exact match: 1 / Partial match: 1 / Mismatch: 0 / Not applicable (opinion): 1',
+      '[Comments consistent with the manuscript]',
+      'Reviewer 1 1-1 — Exact match',
+      '[Comments only partly consistent or inconsistent with the manuscript]',
+      'Reviewer 1 1-2 — Partial match',
+      "Editor's note: —",
+      '[Comments not checked against the manuscript]',
+      "[Basis for the 'Major revision' decision]",
+      'Draft body.',
+    ];
+    let at = -1;
+    for (const part of order) {
+      const next = t.indexOf(part, at + 1);
+      expect(next, part).toBeGreaterThan(at);
+      at = next;
+    }
   });
 });
 

@@ -1,8 +1,13 @@
 import type { ReportItem, ReportModel } from '../../lib/report/reportModel';
 import { REPORT_STRINGS } from '../../lib/report/i18n';
 import { VERDICT_META } from '../../lib/verdict';
+import { itemPlainText } from '../../lib/report/reportText';
+import { CopyButton } from './CopyButton';
 
-/** 리포트 미리보기 — 인쇄(→ PDF) 때는 이 부분만 출력된다. Word 와 같은 구성·순서 */
+/**
+ * 리포트 미리보기 — 인쇄(→ PDF) 때는 이 부분만 출력된다. Word 와 같은 구성·순서.
+ * 지적사항·근거 문안마다 복사 버튼(인쇄 제외) — 투고시스템 양식에 맞춰 골라 붙여 넣도록.
+ */
 export function ReportPreview({ model, draft }: { model: ReportModel; draft: string }) {
   const s = REPORT_STRINGS[model.lang];
   return (
@@ -41,7 +46,9 @@ export function ReportPreview({ model, draft }: { model: ReportModel; draft: str
       />
       <Section title={s.naSection} lead={s.naLead} items={model.notApplicable} model={model} />
 
-      <h2>{s.draftSection}</h2>
+      <h2 className="with-copy">
+        {s.draftSection} <CopyButton text={() => draft.trim()} />
+      </h2>
       <div className="report-draft">{draft}</div>
     </article>
   );
@@ -66,11 +73,14 @@ function Section({
       <p className="report-lead">{lead}</p>
       {items.map((it) => (
         <div key={it.commentId} className="report-item">
-          <h3>
-            {s.reviewer(it.reviewerNo)} · {it.label} —{' '}
-            <span style={{ color: `var(${VERDICT_META[it.verdict].cssVar})` }}>
-              {s.verdicts[it.verdict]}
+          <h3 className="with-copy">
+            <span>
+              {s.reviewer(it.reviewerNo)} · {it.label} —{' '}
+              <span style={{ color: `var(${VERDICT_META[it.verdict].cssVar})` }}>
+                {s.verdicts[it.verdict]}
+              </span>
             </span>
+            <CopyButton text={() => itemPlainText(model, it)} />
           </h3>
           <blockquote className="raw-text">{it.commentText}</blockquote>
           {it.evidence.length > 0 ? (

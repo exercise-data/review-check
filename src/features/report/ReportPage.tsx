@@ -9,12 +9,14 @@ import { VERDICT_META } from '../../lib/verdict';
 import { safeFileName, saveBlob } from '../../lib/download';
 import { ReportPreview } from './ReportPreview';
 import { NoteTranslations } from './NoteTranslations';
+import { copyText } from '../../lib/clipboard';
+import { reportPlainText } from '../../lib/report/reportText';
 import { lastReportLanguage, rememberReportLanguage } from '../../lib/storage/casePrefs';
 
 const now = () => new Date().toISOString();
 const today = () => new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD (로컬 날짜)
 
-type ExportKind = 'word' | 'print';
+type ExportKind = 'word' | 'print' | 'copy';
 
 /**
  * 화면 5 — 리포트 (F8). 누락 경고(게이트) → 언어 선택 → 근거 문안 편집 → 미리보기 → Word/PDF 저장.
@@ -35,6 +37,7 @@ export function ReportPage() {
   const [pending, setPending] = useState<ExportKind | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const gate = useMemo(() => checkGate(caseFile), [caseFile]);
   const date = today();
@@ -53,6 +56,18 @@ export function ReportPage() {
     if (!model) return;
     if (kind === 'print') {
       window.print();
+      return;
+    }
+    if (kind === 'copy') {
+      // 투고시스템 양식에 맞춰 붙여 넣고 편집하도록 리포트 전체를 일반 텍스트로(이 컴퓨터 클립보드)
+      setError(null);
+      try {
+        await copyText(reportPlainText(model, draft));
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
+      } catch {
+        setError('클립보드에 복사하지 못했습니다. 미리보기에서 직접 선택해 복사하세요.');
+      }
       return;
     }
     setBusy(true);
@@ -96,6 +111,15 @@ export function ReportPage() {
               </label>
             ))}
           </fieldset>
+          <button
+            type="button"
+            className="btn"
+            disabled={!model || model.includedCount === 0}
+            onClick={() => requestExport('copy')}
+            title="리포트 전체를 일반 텍스트로 복사합니다 — 투고시스템 양식에 맞춰 붙여 넣고 편집하세요. 지적사항별 복사는 미리보기에서."
+          >
+            {copied ? '복사됨 ✓' : '텍스트로 복사'}
+          </button>
           <button
             type="button"
             className="btn primary"
