@@ -919,6 +919,12 @@ kbd {
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
+/* 뷰어 머리(안내 + 상단 막대)를 함께 고정 */
+.viewer-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
 /* 원고를 다시 추출했다는 안내 — 닫을 때까지 뷰어 위에 */
 .viewer-note {
   display: flex;

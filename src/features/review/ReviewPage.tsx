@@ -471,7 +471,8 @@ export function ReviewPage() {
             marks={marks}
             onSelect={setSelection}
             header={
-              <>
+              // 안내와 상단 막대를 함께 고정 — 원고가 근거 위치로 스크롤돼도 안내가 보이게
+              <div className="viewer-head">
                 {ms.status === 'ready' && ms.reextracted && !reextractDismissed && (
                   <div className="viewer-note small" role="status">
                     <span>
@@ -518,7 +519,7 @@ export function ReviewPage() {
                     </span>
                   )}
                 </div>
-              </>
+              </div>
             }
           />
         )}
