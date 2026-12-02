@@ -15,7 +15,8 @@
   --verdict-na: #8a8f98;
 
   /* 상세 검토 3분할이 깨지지 않는 최소 폭 (좁은 노트북 창 1024px 기준) */
-  --min-app-width: 1024px;
+  /* 1024px 창(스크롤바 빼면 약 1000px)에서도 가로 스크롤이 생기지 않도록 */
+  --min-app-width: 960px;
 
   font-family:
     system-ui,
@@ -277,13 +278,28 @@ h2 {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(420px, 2fr) 3fr;
-  grid-template-rows: auto 3fr 2fr;
+  /* 검색 칸은 내용만큼(최대 40vh) — 결과가 없을 때 남는 높이를 카드(판정 버튼)에 준다 */
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     'toolbar toolbar'
     'cards viewer'
     'search viewer';
   gap: 1px;
   background: var(--border);
+}
+/* 노트북 폭: 원고 뷰어에 폭을 더 주고 글자를 조금 줄여 PDF 한 줄이 두 줄로 꺾이는 일을 줄인다 */
+@media (max-width: 1280px) {
+  .review-layout {
+    grid-template-columns: minmax(340px, 1.6fr) 3fr;
+  }
+  .review-layout .ms-lines {
+    font-size: 0.85rem;
+  }
+}
+@media (max-width: 1100px) {
+  .review-layout .ms-lines {
+    font-size: 0.8rem;
+  }
 }
 .review-toolbar {
   grid-area: toolbar;
@@ -295,6 +311,7 @@ h2 {
 }
 .review-search {
   grid-area: search;
+  max-height: 40vh;
 }
 .review-viewer {
   grid-area: viewer;
@@ -754,6 +771,12 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
+  /* 긴 지적사항·번역으로 버튼이 카드 칸 아래로 밀리면 칸 아래쪽에 붙어 보이게(낮은 창 대비) */
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 0.35rem 0;
+  background: var(--surface);
 }
 .verdict-btn {
   padding: 0.3rem 0.7rem;
@@ -975,6 +998,11 @@ kbd {
 }
 .ms-lines:not(.numbered) .ms-line {
   grid-template-columns: 0 1fr;
+}
+/* 원고 한 줄이 화면에서 꺾이면 이어지는 부분을 들여 써 같은 줄임을 보여 준다 */
+.ms-line .lt {
+  padding-left: 1.2em;
+  text-indent: -1.2em;
 }
 .ms-line.gap {
   margin-top: 0.55rem;
