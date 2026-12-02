@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ExtractedDoc, ExtractedLine } from '../extract/types';
 import { locate, parseLocationRef } from './locationRef';
-import { evidenceLineIds, formatLocation, makeEvidence } from './evidence';
-import { autoLocate, keywordsOf } from './autoLocate';
+import { evidenceLineIds, evidenceRanges, formatLocation, makeEvidence } from './evidence';
+import { autoLocate, keywordsOf, mentionsTitle } from './autoLocate';
 import { ManuscriptIndex } from '../search/manuscriptIndex';
 import { expandQuery } from '../search/synonyms';
 
@@ -165,6 +165,30 @@ describe('evidenceLineIds', () => {
   });
 });
 
+describe('evidenceRanges — 줄 안에서 구절이 차지하는 범위', () => {
+  it('줄 중간에서 시작해 다음 줄 중간에서 끝나는 구절', () => {
+    // 선택 영역은 줄바꿈을 포함해 들어온다
+    const e = makeEvidence(DOC, 2, 3, 'participants volunteered.\nMean age')!;
+    const r = evidenceRanges(DOC, e)!;
+    const l2 = DOC.lines[2]!.text;
+    expect(l2.slice(r.get(2)!.start, r.get(2)!.end)).toBe('participants volunteered.');
+    expect(r.get(2)!.end).toBe(l2.length);
+    expect(r.get(3)).toEqual({ start: 0, end: 'Mean age'.length });
+  });
+
+  it('한 줄 안의 일부', () => {
+    const e = makeEvidence(DOC, 5, 5, 'repeated-measures ANOVA')!;
+    const r = evidenceRanges(DOC, e)!;
+    const t = DOC.lines[5]!.text;
+    expect(t.slice(r.get(5)!.start, r.get(5)!.end)).toBe('repeated-measures ANOVA');
+  });
+
+  it('줄 범위가 맞지 않으면 null(뷰어는 줄 단위로 표시)', () => {
+    const e = makeEvidence(DOC, 5, 5, 'repeated-measures ANOVA')!;
+    expect(evidenceRanges(DOC, { ...e, lineRange: { first: 2, last: 3 } })).toBeNull();
+  });
+});
+
 describe('autoLocate — 카드를 열 때 보여 줄 원고 위치', () => {
   const index = new ManuscriptIndex(DOC);
   const comment = (text: string, locationRefs: string[] = []) => ({ text, locationRefs });
@@ -194,6 +218,30 @@ describe('autoLocate — 카드를 열 때 보여 줄 원고 위치', () => {
     );
     expect(r).toMatchObject({ source: 'guess', anchor: 5 });
     expect(r && r.note).toContain('추정');
+  });
+
+  it('첫 문장이 원고 제목을 말하면 원고 첫머리(추정, 칠하지 않음)', () => {
+    const r = autoLocate(
+      comment(
+        '1. The manuscript title does not describe the participants. A repeated-measures ANOVA was used.',
+      ),
+      undefined,
+      DOC,
+      index,
+    );
+    expect(r).toMatchObject({ source: 'guess', anchor: 0, lineIds: [] });
+    expect(r && r.note).toContain('추정');
+  });
+
+  it.each([
+    ['The title does not reflect the design.', true],
+    ['Title: consider adding the sample.', true],
+    ["The paper's title overstates the findings.", true],
+    ['The title of Table 1 is unclear.', false],
+    ['A repeated-measures ANOVA was used. As the title suggests, this is a pilot.', false],
+    ['Entitled participants were excluded.', false],
+  ])('mentionsTitle(%s) → %s', (text, expected) => {
+    expect(mentionsTitle(text)).toBe(expected);
   });
 
   it('찾을 단어가 없으면 null', () => {

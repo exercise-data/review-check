@@ -990,10 +990,32 @@ kbd {
 }
 .ms-line.ev-current {
   border-left-color: var(--mark, var(--accent));
+}
+/* 구절 위치를 못 찾은 근거: 줄 전체를 칠한다 */
+.ms-line.ev-whole {
   background: color-mix(in srgb, var(--mark, var(--accent)) 14%, transparent);
 }
-.ms-line.ev-current.nav-target {
+.ms-line.ev-whole.nav-target {
   background: color-mix(in srgb, var(--mark, var(--accent)) 24%, #e3ebff);
+}
+/* 구절 위치를 아는 근거: 줄 배경은 비우고 구절만 칠한다(줄 중간부터 고른 구절의 앞부분이 칠해지지 않게) */
+.ms-line.ev-part,
+.ms-line.ev-part.nav-target {
+  background: transparent;
+  animation: none;
+}
+.ms-line .ev-quote {
+  color: inherit;
+  background: color-mix(in srgb, var(--mark, var(--accent)) 26%, transparent);
+  border-radius: 2px;
+}
+.ms-line.ev-part.nav-target .ev-quote {
+  animation: quote-flash 1.2s ease-out;
+}
+@keyframes quote-flash {
+  from {
+    background: color-mix(in srgb, var(--mark, var(--accent)) 55%, transparent);
+  }
 }
 .ms-line.ev-other {
   border-left-color: color-mix(in srgb, var(--mark, var(--muted)) 55%, transparent);

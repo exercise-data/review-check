@@ -49,3 +49,45 @@ export function evidenceLineIds(
   // 줄 끝 하이픈 등으로 완전히 같지 않을 수 있어 앞부분으로 확인
   return text.includes(squash(e.quote).slice(0, 30)) ? ids : null;
 }
+
+/** 줄 안 글자 범위 [start, end) */
+export interface CharRange {
+  start: number;
+  end: number;
+}
+
+/**
+ * 근거 구절이 각 줄에서 차지하는 글자 범위 — 뷰어가 줄 전체가 아니라 구절만 칠하도록.
+ * 공백을 무시하고 맞춘다(선택 영역의 줄바꿈·줄 끝 하이픈 차이 흡수). 대소문자가 다른 경우만 한 번 더 시도.
+ * 구절을 찾지 못하면 null — 뷰어는 줄 단위 표시로 돌아간다.
+ */
+export function evidenceRanges(
+  doc: Pick<ExtractedDoc, 'lines'>,
+  e: Pick<Evidence, 'quote' | 'lineRange'>,
+): Map<number, CharRange> | null {
+  const ids = evidenceLineIds(doc, e);
+  if (!ids) return null;
+  // 공백이 아닌 글자마다 (줄 ID, 줄 안 위치)
+  const pos: { id: number; i: number }[] = [];
+  let flat = '';
+  for (const id of ids) {
+    const text = doc.lines[id]!.text;
+    for (let i = 0; i < text.length; i++) {
+      if (/\s/.test(text[i]!)) continue;
+      flat += text[i];
+      pos.push({ id, i });
+    }
+  }
+  const q = e.quote.replace(/\s+/g, '');
+  if (!q) return null;
+  let at = flat.indexOf(q);
+  if (at < 0) at = flat.toLowerCase().indexOf(q.toLowerCase());
+  if (at < 0) return null;
+  const out = new Map<number, CharRange>();
+  for (const p of pos.slice(at, at + q.length)) {
+    const r = out.get(p.id);
+    if (r) r.end = p.i + 1;
+    else out.set(p.id, { start: p.i, end: p.i + 1 });
+  }
+  return out;
+}

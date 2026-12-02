@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { ExtractedDoc, ExtractedLine } from '../../lib/extract/types';
+import type { CharRange } from '../../lib/locate/evidence';
 
 export interface NavTarget {
   anchor: number;
@@ -14,6 +15,11 @@ export interface LineMark {
   /** 판정 색상 CSS 변수 (미판정이면 null) */
   color: string | null;
   labels: string[];
+  /**
+   * 현재 지적사항 근거 구절이 이 줄에서 차지하는 글자 범위. 있으면 그 부분만 칠하고,
+   * 없으면(구절 위치를 못 찾음) 줄 전체를 칠한다
+   */
+  range?: CharRange;
 }
 
 export interface ViewerSelection {
@@ -103,8 +109,10 @@ export const ManuscriptViewer = memo(function ManuscriptViewer({
 
 function Line({ line, nav, mark }: { line: ExtractedLine; nav: boolean; mark?: LineMark }) {
   const cls = ['ms-line', line.kind, line.gapBefore ? 'gap' : '', nav ? 'nav-target' : ''];
-  if (mark?.current) cls.push('ev-current');
+  const range = mark?.current ? mark.range : undefined;
+  if (mark?.current) cls.push('ev-current', range ? 'ev-part' : 'ev-whole');
   else if (mark) cls.push('ev-other');
+  const t = line.text;
   return (
     <div
       className={cls.filter(Boolean).join(' ')}
@@ -113,7 +121,17 @@ function Line({ line, nav, mark }: { line: ExtractedLine; nav: boolean; mark?: L
       title={mark ? `근거: ${mark.labels.join(', ')}` : undefined}
     >
       <span className="ln">{line.lineNo ?? ''}</span>
-      <span className="lt">{line.text}</span>
+      <span className="lt">
+        {range ? (
+          <>
+            {t.slice(0, range.start)}
+            <mark className="ev-quote">{t.slice(range.start, range.end)}</mark>
+            {t.slice(range.end)}
+          </>
+        ) : (
+          t
+        )}
+      </span>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { REVIEWER_NOS } from '../../types/case';
 import { useCase, useSettings } from '../../state/caseContext';
 import { availableVerdicts, VERDICT_META } from '../../lib/verdict';
 import { locate } from '../../lib/locate/locationRef';
-import { evidenceLineIds, makeEvidence } from '../../lib/locate/evidence';
+import { evidenceLineIds, evidenceRanges, makeEvidence } from '../../lib/locate/evidence';
 import { autoLocate } from '../../lib/locate/autoLocate';
 import type { ExtractedLine } from '../../lib/extract/types';
 import {
@@ -198,13 +198,21 @@ export function ReviewPage() {
     const isCurrent = c.id === expanded?.id;
     const color = f.verdict ? VERDICT_META[f.verdict].cssVar : null;
     for (const e of f.evidence) {
+      // 현재 지적사항 근거는 구절 범위만 칠한다(못 찾으면 줄 전체)
+      const ranges = isCurrent ? evidenceRanges(doc!, e) : null;
       for (const i of evidenceLineIds(doc!, e) ?? []) {
         const prev = marks.get(i);
+        const r = ranges?.get(i);
         marks.set(i, {
           current: isCurrent || Boolean(prev?.current),
           // 현재 지적사항의 색이 우선
           color: isCurrent ? color : prev?.current ? prev.color : (prev?.color ?? color),
           labels: [...(prev?.labels ?? []), commentLabel(c)],
+          // 같은 줄에 근거가 여럿이면 범위를 합친다
+          range:
+            r && prev?.range
+              ? { start: Math.min(r.start, prev.range.start), end: Math.max(r.end, prev.range.end) }
+              : (r ?? prev?.range),
         });
       }
     }

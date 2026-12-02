@@ -6,8 +6,9 @@ import { locate } from './locationRef';
 
 /**
  * 지적사항 카드를 열 때 원고 뷰어가 보여 줄 위치.
- * 1) 편집위원이 지정한 근거 → 2) 지적사항의 위치 표기(line·Table·p.) → 3) 지적사항 단어로 찾은 가장 비슷한 줄(추정).
- * 3)은 화면 이동을 돕는 휴리스틱일 뿐 판정 근거가 아니다 — 화면에 "추정"으로 표시하고 검색어로 기록하지 않는다.
+ * 1) 편집위원이 지정한 근거 → 2) 지적사항의 위치 표기(line·Table·p.) → 3) 첫 문장이 원고 제목을 말하면 원고 첫머리(추정)
+ * → 4) 지적사항 단어로 찾은 가장 비슷한 줄(추정).
+ * 3)·4)는 화면 이동을 돕는 휴리스틱일 뿐 판정 근거가 아니다 — 화면에 "추정"으로 표시하고 검색어로 기록하지 않는다.
  */
 export type AutoLocation = {
   source: 'evidence' | 'ref' | 'guess';
@@ -43,6 +44,18 @@ export function keywordsOf(text: string, max = 8): string[] {
   return out;
 }
 
+/** 원고 제목에 대한 지적("The title does not ...", "Title: ...") — 표·그림·절 제목은 제외 */
+const TITLE_RE =
+  /(?:^(?:\d{1,2}[.)]\s*)?title\b|\b(?:the|this|its|manuscript'?s?|paper'?s?|article'?s?|study'?s?|current|present|proposed)\s+title\b)(?!\s+of\s+(?:the\s+)?(?:tables?|figures?|figs?\.?|sections?|subsections?|chapters?|references?)\b)/i;
+
+/** 첫 문장이 원고 제목을 말하는가 — 지나가는 언급까지 첫 쪽으로 보내지 않도록 첫 문장만 본다 */
+export function mentionsTitle(text: string): boolean {
+  // 항목 번호("1.", "(2)", "-")를 떼야 "1." 을 문장 끝으로 오인하지 않는다
+  const body = text.trim().replace(/^(?:\d{1,2}[.)]|\(\d{1,2}\)|[-•*])\s+/, '');
+  const first = body.split(/(?<=[.?!])\s+(?=[A-Z0-9(])/)[0] ?? '';
+  return TITLE_RE.test(first);
+}
+
 export function autoLocate(
   comment: Pick<Comment, 'text' | 'locationRefs'>,
   finding: Pick<Finding, 'evidence'> | undefined,
@@ -68,6 +81,16 @@ export function autoLocate(
     pageOnly ??= hit;
   }
   if (pageOnly) return pageOnly;
+  // 제목 지적은 본문 단어가 많이 겹쳐 엉뚱한 절로 가기 쉽다 → 원고 첫머리. 줄을 특정할 수 없어 칠하지 않는다
+  const first = doc.lines[0];
+  if (first && mentionsTitle(comment.text)) {
+    return {
+      source: 'guess',
+      anchor: first.id,
+      lineIds: [],
+      note: '제목에 대한 지적 → 원고 첫머리(추정)',
+    };
+  }
   const words = keywordsOf(comment.text);
   if (words.length === 0) return null;
   const top = index.search(words.join(' '), { all: false })[0];

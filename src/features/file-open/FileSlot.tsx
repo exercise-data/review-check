@@ -144,7 +144,8 @@ function ReadyInfo({
       </div>
       <ul className="facts small">
         <li>
-          {doc.pageCount !== null ? `${doc.pageCount}쪽` : `Word · 문단 ${doc.lines.length}개`}
+          {/* Word 는 줄바꿈만으로 나눈 문서도 있어 문단 수가 줄 수와 다를 수 있다 — 개수는 아래 줄 수 하나로 */}
+          {doc.pageCount !== null ? `${doc.pageCount}쪽` : 'Word · 쪽 구분 없음'}
         </li>
         <li>텍스트 {doc.lines.length}줄</li>
         {showLineInfo && doc.source === 'pdf' && (
