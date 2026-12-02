@@ -1,0 +1,47 @@
+# GitHub Pages 배포 — main 에 푸시하면 검사·빌드 후 정적 파일(dist/)만 올린다.
+# 서버는 페이지 코드만 내려 주며, 원고·심사의견은 사용자 브라우저 밖으로 나가지 않는다(CLAUDE.md 불변조건 1).
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      # 기밀성 자동 점검(CSP·외부 리소스) — 실패하면 배포하지 않는다
+      - run: npm run check:offline
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

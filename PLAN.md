@@ -18,8 +18,9 @@ PRD.md와 CLAUDE.md를 바탕으로 작성한 개발 계획(체크리스트). �
 ### 2) 정적 호스팅 배포 (11절 마지막 항목)
 
 - [x] **사용자**: 배포 방식 결정 — **정적 호스팅으로 배포**(2026-12-01 확정). 내 PC에서 매번 `npm run preview`로 띄우는 방식 대신 주소로 접속해 쓴다(여러 PC·편집위원회 공유에 유리). 호스팅해도 원고·심사의견은 브라우저 밖으로 나가지 않고 서버는 페이지 코드만 내려 준다
-- [ ] **사용자**: 호스팅 서비스 확정 — 기본 후보는 GitHub Pages(저장소가 이미 GitHub에 있음). 무료 GitHub Pages는 보통 공개 저장소가 필요하므로 저장소 공개 여부 확인(코드에는 기밀 자료 없음)
-- [ ] 배포 설정 — 빌드는 이미 상대 경로(`base: './'`)라 하위 경로에서도 동작. 푸시 시 자동 배포(GitHub Actions) 여부 결정
+- [x] **사용자**: 호스팅 서비스 확정 — **GitHub Pages**(2026-12-02). 저장소 `exercise-data/review-check`는 공개 상태 확인(코드에는 기밀 자료 없음). 예상 주소 `https://exercise-data.github.io/review-check/`
+- [x] 배포 설정 — `.github/workflows/deploy.yml`: `main` 푸시(또는 수동 실행) 시 lint → test → build → `check:offline` 통과해야 `dist/`만 Pages에 올림. 빌드는 상대 경로(`base: './'`)라 하위 경로에서 동작
+- [ ] **사용자**: 저장소 Settings → Pages → Build and deployment → Source를 **GitHub Actions**로 설정(한 번만) 후 워크플로 푸시·실행 확인
 - [ ] 배포 주소에서 네트워크 탭·콘솔(CSP 위반) 재점검 — 배포본 점검 절차는 CLAUDE.md "코드 구조" 참조
 - [ ] 안내: 작업 기록(IndexedDB)은 주소별로 따로 저장되므로 `localhost`에서 하던 작업은 배포 주소로 옮길 때 작업 파일(.json) 내보내기·불러오기 + 원고 파일 다시 열기가 필요
 
