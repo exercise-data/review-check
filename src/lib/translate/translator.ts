@@ -51,6 +51,45 @@ export function paragraphsOf(text: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * 한국어→영어 의견 변환용 용어 고정. 내장 번역은 '원고'를 법률 용어 "plaintiff"로, '심사자'를 "examiner"로
+ * 옮기는 일이 있어(배포본 시험 2026-12-02), 번역 전에 이 분야의 영어 용어로 바꿔 둔다.
+ * 긴 표현부터 바꾼다(예: '심사위원'을 '심사'+'위원'보다 먼저).
+ */
+const KO_EN_GLOSSARY: readonly [RegExp, string][] = [
+  [/편집위원/g, 'editor'],
+  [/심사위원|심사자/g, 'reviewer'],
+  [/원고/g, 'manuscript'],
+];
+
+export function preKoToEn(text: string): string {
+  return KO_EN_GLOSSARY.reduce((t, [re, en]) => t.replace(re, ` ${en} `), text)
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/ +([은는이가을를의에과와도로])/g, '$1')
+    .trim();
+}
+
+/**
+ * 용어를 영어로 고정하면 번역 결과에 관사가 빠진다("that manuscript only uses", "in manuscript").
+ * 확실한 자리에서만 "the" 를 보충한다 — 문장 첫머리, 또는 바로 앞이 전치사·접속사일 때.
+ * ("the original manuscript"처럼 형용사가 끼면 이미 한정사가 있는 경우가 많아 건드리지 않는다)
+ */
+const BEFORE_BARE_NOUN =
+  /(?:^|[.!?]\s+|\b(?:of|in|on|at|by|from|to|with|for|that|than|and|or|as|about|into|within|throughout|because|whether|if|when|while)\s+)$/i;
+
+export function postKoToEn(text: string): string {
+  return text.replace(
+    /\b(manuscript|reviewer|editor)\b(?!s\b|'s)/gi,
+    (word, _w, offset: number) => {
+      const before = text.slice(0, offset);
+      const m = BEFORE_BARE_NOUN.exec(before);
+      if (!m) return word;
+      const sentenceStart = /^(?:|[.!?]\s+)$/.test(m[0]);
+      return `${sentenceStart ? 'The' : 'the'} ${word.toLowerCase()}`;
+    },
+  );
+}
+
 type Listener = () => void;
 
 /** 번역기 상태 저장소 — 화면 여러 곳(카드들)이 같은 번역기·캐시를 공유한다 */
@@ -66,6 +105,8 @@ export class TranslationStore {
   constructor(
     private readonly factory: () => TranslatorFactory | undefined,
     private readonly langs: LangPair = { sourceLanguage: 'en', targetLanguage: 'ko' },
+    /** 문단마다 번역 전·후 처리(용어 고정 등) */
+    private readonly hooks: { pre?: (s: string) => string; post?: (s: string) => string } = {},
   ) {}
 
   subscribe = (l: Listener) => {
@@ -131,7 +172,10 @@ export class TranslationStore {
     if (!t) throw new Error('translator not ready');
     let p = this.pending.get(text);
     if (!p) {
-      p = Promise.all(paragraphsOf(text).map((para) => t.translate(para))).then((parts) => {
+      const { pre = (s: string) => s, post = (s: string) => s } = this.hooks;
+      p = Promise.all(
+        paragraphsOf(text).map(async (para) => post(await t.translate(pre(para)))),
+      ).then((parts) => {
         const out = parts.join('\n\n');
         this.cache.set(text, out);
         this.pending.delete(text);
@@ -154,7 +198,8 @@ export const translationStore = new TranslationStore(browserTranslator);
  * 영문 리포트 제출용 — 편집위원의 한국어 의견을 영어로(한국어→영어). 결과는 편집위원이 고칠 수 있는
  * 초안이며, 병기와 달리 작업 파일(noteTranslations)에 저장된다 — 제출할 문안이기 때문.
  */
-export const koEnTranslationStore = new TranslationStore(browserTranslator, {
-  sourceLanguage: 'ko',
-  targetLanguage: 'en',
-});
+export const koEnTranslationStore = new TranslationStore(
+  browserTranslator,
+  { sourceLanguage: 'ko', targetLanguage: 'en' },
+  { pre: preKoToEn, post: postKoToEn },
+);
