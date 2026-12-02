@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-`PLAN.md` 로드맵 5단계(F1~F9 MVP 기능 전체)까지 완료, 6단계는 기밀성 검증(배포본 CSP 포함)·추출 회귀 테스트까지 완료. 남은 것은 공개 논문으로 시험(논문 선정 필요)과 정적 호스팅 배포(배포하기로 결정, 기본 후보 GitHub Pages) 후 재점검. **작업을 재개할 때는 `PLAN.md` 맨 앞의 "▶ 다음에 시작할 일" 절부터 확인할 것.** React 19 + Vite + TypeScript. 이 저장소는 소유권을 기록하지 않는 드라이브(E:)에 있어 git 명령에 `-c safe.directory=E:/0_Vibe_Coding/Dev_review-check`가 필요할 수 있다. 구현은 `PRD.md`의 기술 구성안과 `PLAN.md` 순서를 기준으로 하고, PRD에 적힌 결정(스택, 판정 기준, 데이터 구조, 미결 사항)을 임의로 바꾸지 말 것.
+`PLAN.md` 로드맵 5단계(F1~F9 MVP 기능 전체)까지 완료, 6단계는 기밀성 검증(배포본 CSP 포함)·추출 회귀 테스트까지 완료. GitHub Pages 배포 완료(`main` 푸시 시 `.github/workflows/deploy.yml`로 자동 배포), 시험용 예시 파일(`samples/private/`)로 Node 측정·규칙 수정 완료. 남은 것은 배포 주소에서의 브라우저 시험과 네트워크·CSP 재점검. **작업을 재개할 때는 `PLAN.md` 맨 앞의 "▶ 다음에 시작할 일" 절부터 확인할 것.** React 19 + Vite + TypeScript. 이 저장소는 소유권을 기록하지 않는 드라이브(E:)에 있어 git 명령에 `-c safe.directory=E:/0_Vibe_Coding/Dev_review-check`가 필요할 수 있다. 구현은 `PRD.md`의 기술 구성안과 `PLAN.md` 순서를 기준으로 하고, PRD에 적힌 결정(스택, 판정 기준, 데이터 구조, 미결 사항)을 임의로 바꾸지 말 것.
 
 ## 명령
 
