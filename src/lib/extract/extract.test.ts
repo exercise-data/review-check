@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { groupIntoLines, joinItems, paragraphGaps, type TextItemLite } from './layout';
 import { marginNumber, recognizePageLineNumbers } from './lineNumbers';
 import { allowsTitleCaseHeadings, captionLabel, classifyLine } from './structure';
-import { assembleDocx, assemblePdf, toSourceText } from './assemble';
+import { assembleDocx, assemblePdf, isSlanted, toSourceText } from './assemble';
 
 const item = (str: string, x: number, y: number, width = str.length * 5, h = 10): TextItemLite => ({
   str,
@@ -198,6 +198,27 @@ describe('assemblePdf', () => {
   it('텍스트가 거의 없는 쪽은 스캔본 의심으로 표시', () => {
     const doc = assemblePdf([page([['Enough text on this page to count.', 72, 700]]), page([])]);
     expect(doc.pages.map((p) => p.noText)).toEqual([false, true]);
+  });
+
+  it('비스듬한 워터마크("In review")는 본문 줄에 붙지 않는다', () => {
+    // 약 16° 기운 90pt 글자 — 심사용 PDF 의 대각선 워터마크 형식
+    const watermark = {
+      str: 'In review',
+      transform: [86.5, 24.8, -24.8, 86.5, 300, 700],
+      width: 338,
+      height: 90,
+    };
+    const p = page([['The design precludes causal inference.', 72, 700]]);
+    const doc = assemblePdf([{ ...p, items: [...p.items, watermark] }]);
+    expect(doc.lines.map((l) => l.text)).toEqual(['The design precludes causal inference.']);
+  });
+
+  it('기울기 판별: 0·90·180°는 유지, 비스듬한 각도만 워터마크', () => {
+    expect(isSlanted([10, 0, 0, 10, 0, 0])).toBe(false);
+    expect(isSlanted([0, 10, -10, 0, 0, 0])).toBe(false);
+    expect(isSlanted([-10, 0, 0, -10, 0, 0])).toBe(false);
+    expect(isSlanted([86.5, 24.8, -24.8, 86.5, 0, 0])).toBe(true);
+    expect(isSlanted([7, 7, -7, 7, 0, 0])).toBe(true);
   });
 });
 

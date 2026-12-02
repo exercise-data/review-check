@@ -19,11 +19,22 @@ const SIDES: readonly ('left' | 'right')[] = ['left', 'right'];
 /** 텍스트 조각 수가 이보다 적으면 텍스트 레이어 없는 쪽(스캔본 의심)으로 본다 */
 const MIN_TEXT_CHARS = 20;
 
+/**
+ * 비스듬히 기운 글자(0·90·180·270°가 아닌 각도)는 본문이 아니라 워터마크로 본다.
+ * 예: 심사용 PDF 의 대각선 "In review" — 그대로 두면 각 쪽 본문 줄 끝에 붙는다. 90° 회전한 표는 유지.
+ */
+export function isSlanted(transform: readonly number[]): boolean {
+  const [a = 1, b = 0] = transform;
+  if (Math.abs(a) < 1e-6 && Math.abs(b) < 1e-6) return false;
+  const deg = Math.abs((Math.atan2(b, a) * 180) / Math.PI) % 90;
+  return Math.min(deg, 90 - deg) > 2;
+}
+
 /** PDF.js 에서 받은 쪽별 텍스트 조각 → 공통 포맷. PDF.js 에 의존하지 않는 순수 함수 */
 export function assemblePdf(raw: RawPdfPage[]): Omit<ExtractedDoc, 'elapsedMs'> {
   const pages: ExtractedPage[] = [];
   const perPage = raw.map((p, i) => {
-    const lines = groupIntoLines(p.items);
+    const lines = groupIntoLines(p.items.filter((it) => !isSlanted(it.transform)));
     const chars = lines.reduce(
       (n, l) => n + l.items.reduce((m, it) => m + it.text.trim().length, 0),
       0,
